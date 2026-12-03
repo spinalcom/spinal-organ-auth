@@ -30,6 +30,7 @@ import { HttpStatusCode } from "../../utilities/http-status-code";
 import { createRedirectToBosUrl } from "../../utilities/redirectToBos";
 import { SCOPES } from "../../constant";
 import { clearAuthCookie, getAuthCookie } from "../../security/authCookie";
+import { UserService } from "../authUser/userService";
 
 type ITokenProfileRequest = {
 	token: string;
@@ -51,9 +52,11 @@ type IRevokeTokenRequest = {
 export class TokensController extends Controller {
 	@Security("jwt")
 	@Get("/verifySession")
-	public verifySession(): { authenticated: boolean } {
+	public async verifySession(@Request() request: express.Request): Promise<{ authenticated: boolean; userName?: string }> {
+		const userId = (request as express.Request & { user?: { userId?: string } }).user?.userId;
+		const user = userId ? await UserService.getInstance().getUser(userId) : undefined;
 		this.setStatus(HttpStatusCode.OK);
-		return { authenticated: true };
+		return { authenticated: true, ...(user?.userName ? { userName: user.userName } : {}) };
 	}
 
 	@Security("jwt")

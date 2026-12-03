@@ -82,17 +82,12 @@ function rejectUnknownFields(value: Record<string, unknown>, allowedFields: Set<
 
 export function validateUserCreationPayload(value: IUserCreationParams): IUserCreationParams {
 	if (!value || typeof value !== "object" || Array.isArray(value)) invalid("INVALID_USER_PAYLOAD");
-	rejectUnknownFields(value as any, new Set(["userName", "password", "email", "telephone", "info", "mustChangePassword", "userType", "platformList"]));
-	if (typeof value.password !== "string") invalid("PASSWORD_INVALID_FORMAT");
-	if (value.mustChangePassword !== undefined && typeof value.mustChangePassword !== "boolean") invalid("INVALID_MUST_CHANGE_PASSWORD");
-
+	rejectUnknownFields(value as any, new Set(["userName", "email", "telephone", "info", "userType", "platformList"]));
 	return {
 		userName: normalizeUserName(value.userName),
-		password: value.password,
 		email: normalizeOptionalEmail(value.email),
 		telephone: normalizeOptionalPhone(value.telephone),
 		info: normalizeOptionalInfo(value.info),
-		mustChangePassword: value.mustChangePassword ?? true,
 		userType: normalizeUserType(value.userType, IUserType["Simple User"]),
 		platformList: normalizePlatformList(value.platformList, "userProfileId") || [],
 	};

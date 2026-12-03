@@ -9,7 +9,7 @@ const TEXT_MAX_LENGTH = 2000;
 const LIST_MAX_LENGTH = 100;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 const GRANT_TYPES = new Set(["client_credentials", "password", "refresh_token", "authorization_code"]);
-const CREATE_FIELDS = new Set(["name", "redirectUrl", "url", "vueClientUrl", "updateUrl", "address", "clientId", "clientSecret", "grant_types", "profileClassifyByPriority", "loginServerIds"]);
+const CREATE_FIELDS = new Set(["name", "redirectUrl", "url", "vueClientUrl", "updateUrl", "address", "grant_types", "profileClassifyByPriority", "loginServerIds"]);
 const UPDATE_FIELDS = new Set(["name", "redirectUrl", "updateUrl", "vueClientUrl", "url", "address", "loginServerIds", "grant_types"]);
 
 function invalid(message: string): never {
@@ -63,6 +63,22 @@ function normalizeOptionalUrl(value: unknown, fieldName: string): string | undef
 	return normalizePlatformUrl(value, fieldName);
 }
 
+function normalizePlatformApiUrl(value: unknown): string {
+	const normalized = normalizePlatformUrl(value, "url");
+	const parsed = new URL(normalized);
+	parsed.search = "";
+	parsed.hash = "";
+	return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+}
+
+export function derivePlatformEndpoints(apiUrl: unknown): { redirectUrl: string; updateUrl: string } {
+	const url = normalizePlatformApiUrl(apiUrl);
+	return {
+		redirectUrl: `${url}/callback`,
+		updateUrl: `${url}/api/v1/update_data`,
+	};
+}
+
 function normalizeStringList(value: unknown, error: string, allowed?: Set<string>): string[] {
 	const input = typeof value === "string" ? [value] : value;
 	if (!Array.isArray(input) || input.length === 0 || input.length > LIST_MAX_LENGTH) invalid(error);
@@ -83,15 +99,13 @@ export function validatePlatformCreationPayload(value: IPlatformCreateRequest): 
 	if (!value || typeof value !== "object" || Array.isArray(value)) invalid("INVALID_PLATFORM_PAYLOAD");
 	rejectUnknownFields(value as any, CREATE_FIELDS);
 
+	const url = normalizePlatformApiUrl(value.url);
 	return {
 		name: normalizeRequiredText(value.name, "INVALID_PLATFORM_NAME", 3, NAME_MAX_LENGTH),
-		url: normalizePlatformUrl(value.url, "url"),
-		redirectUrl: normalizePlatformUrl(value.redirectUrl, "redirectUrl"),
-		...(value.updateUrl !== undefined && { updateUrl: normalizeOptionalUrl(value.updateUrl, "updateUrl") }),
+		url,
+		...derivePlatformEndpoints(url),
 		...(value.vueClientUrl !== undefined && { vueClientUrl: normalizeOptionalUrl(value.vueClientUrl, "vueClientUrl") }),
 		...(value.address !== undefined && { address: normalizeOptionalText(value.address, "INVALID_PLATFORM_ADDRESS") }),
-		clientId: normalizeRequiredText(value.clientId, "INVALID_CLIENT_ID", 1, CREDENTIAL_MAX_LENGTH),
-		clientSecret: normalizeRequiredText(value.clientSecret, "INVALID_CLIENT_SECRET", 1, CREDENTIAL_MAX_LENGTH),
 		grant_types: normalizeStringList(value.grant_types, "INVALID_GRANT_TYPES", GRANT_TYPES),
 		...(value.profileClassifyByPriority !== undefined && { profileClassifyByPriority: normalizeOptionalStringList(value.profileClassifyByPriority, "INVALID_PROFILE_PRIORITY") }),
 		...(value.loginServerIds !== undefined && { loginServerIds: normalizeOptionalStringList(value.loginServerIds, "INVALID_LOGIN_SERVER_IDS") }),
@@ -103,14 +117,15 @@ export function validatePlatformUpdatePayload(value: IPlatformUpdateParams): IPl
 	rejectUnknownFields(value as any, UPDATE_FIELDS);
 	if (Object.keys(value).length === 0) invalid("EMPTY_PLATFORM_UPDATE");
 
-	return {
+	const url = value.url !== undefined ? normalizePlatformApiUrl(value.url) : undefined;
+	const normalized: IPlatformUpdateParams = {
 		...(value.name !== undefined && { name: normalizeRequiredText(value.name, "INVALID_PLATFORM_NAME", 3, NAME_MAX_LENGTH) }),
-		...(value.url !== undefined && { url: normalizeOptionalUrl(value.url, "url") }),
-		...(value.redirectUrl !== undefined && { redirectUrl: normalizeOptionalUrl(value.redirectUrl, "redirectUrl") }),
-		...(value.updateUrl !== undefined && { updateUrl: normalizeOptionalUrl(value.updateUrl, "updateUrl") }),
+		...(url !== undefined && { url, ...derivePlatformEndpoints(url) }),
 		...(value.vueClientUrl !== undefined && { vueClientUrl: normalizeOptionalUrl(value.vueClientUrl, "vueClientUrl") }),
 		...(value.address !== undefined && { address: normalizeOptionalText(value.address, "INVALID_PLATFORM_ADDRESS") }),
 		...(value.loginServerIds !== undefined && { loginServerIds: normalizeOptionalStringList(value.loginServerIds, "INVALID_LOGIN_SERVER_IDS") }),
 		...(value.grant_types !== undefined && { grant_types: normalizeStringList(value.grant_types, "INVALID_GRANT_TYPES", GRANT_TYPES) }),
 	};
+	if (Object.keys(normalized).length === 0) invalid("EMPTY_PLATFORM_UPDATE");
+	return normalized;
 }

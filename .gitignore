@@ -105,3 +105,6 @@ dist
 .vscode
 
 cert
+
+# Local validation plans and results
+**/.tsupgrader/

@@ -1,7 +1,10 @@
 {
 	"scripts": {
 		"install": "npm install --prefix api && npm install --prefix vue-client",
-		"start": "npm run start --prefix api",
+		"dev": "node scripts/dev.mjs",
+		"dev:api": "npm run start --prefix api",
+		"dev:client": "npm run dev --prefix vue-client",
+		"start": "npm run build && node api/index.js",
 		"build": "npm run build --prefix api && npm run build --prefix vue-client",
 		"clean": "npm run clean --prefix api && npm run clean --prefix vue-client"
 	},

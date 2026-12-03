@@ -32,6 +32,7 @@ import { AuthServerModel } from "../SSO/oauth/AuthServerModel";
 import { InsufficientScopeError, InvalidTokenError, Token } from "@node-oauth/oauth2-server";
 import { getCorsAllowedOrigins } from "../config";
 import { getAuthCookie } from "./authCookie";
+import { setAuditActorFromToken } from "../routes/logs/auditContext";
 
 export async function expressAuthentication(request: express.Request, securityName: string, scopes?: string[]): Promise<any> {
 	try {
@@ -43,7 +44,8 @@ export async function expressAuthentication(request: express.Request, securityNa
 
 		if (!token) throw new Error("No token provided");
 
-		const { decoded, tokenInfo, isPlatformToken } = await verifyToken(token);
+		const { decoded, tokenInfo, isPlatformToken, platformInfo } = await verifyToken(token);
+		setAuditActorFromToken(decoded, isPlatformToken ? platformInfo : tokenInfo, isPlatformToken);
 
 		if (isPlatformToken) return tokenInfo;
 
@@ -95,15 +97,17 @@ export async function verifyToken(token: string): Promise<any> {
 	const decoded = await tokenIstance.decodeToken(token); // verify token structure
 	const tokenInfo = await tokenIstance.getTokenInfo(token); // verify token in graph
 	let isPlatformToken = false;
+	let platformInfo;
 
 	if (!tokenInfo) {
 		const tokenPlat = await tokenIstance.checkIfItsPlatformToken(token);
 		if (!tokenPlat) throw new AuthError(HttpStatusCode.UNAUTHORIZED, "Invalid token: access token has expired");
 
 		isPlatformToken = true;
+		platformInfo = tokenPlat;
 	}
 
-	return { decoded, tokenInfo, isPlatformToken };
+	return { decoded, tokenInfo, isPlatformToken, platformInfo };
 }
 
 type ITokenWithScopes = Token & { scope?: string | string[]; scopes?: string | string[]; user?: { scope?: string | string[]; scopes?: string | string[] } };

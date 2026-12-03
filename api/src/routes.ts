@@ -33,7 +33,7 @@ import * as express from 'express';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 
 const models: TsoaRoute.Models = {
-    "IApplication": {
+    "IApplicationCreationResult": {
         "dataType": "refObject",
         "properties": {
             "id": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"double"}],"required":true},
@@ -41,9 +41,9 @@ const models: TsoaRoute.Models = {
             "name": {"dataType":"string","required":true},
             "appType": {"dataType":"string","required":true},
             "clientId": {"dataType":"string","required":true},
-            "clientSecret": {"dataType":"string","required":true},
             "platformList": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"appProfile":{"dataType":"nestedObjectLiteral","nestedProperties":{"appProfileId":{"dataType":"string","required":true},"name":{"dataType":"string","required":true}},"required":true},"platformName":{"dataType":"string"},"platformId":{"dataType":"string","required":true}}}},
             "grant_types": {"dataType":"array","array":{"dataType":"string"}},
+            "clientSecret": {"dataType":"string","required":true},
         },
         "additionalProperties": false,
     },
@@ -52,8 +52,6 @@ const models: TsoaRoute.Models = {
         "dataType": "refObject",
         "properties": {
             "name": {"dataType":"string","required":true},
-            "clientId": {"dataType":"string","required":true},
-            "clientSecret": {"dataType":"string","required":true},
             "appType": {"dataType":"string"},
             "redirectUri": {"dataType":"string"},
             "grant_types": {"dataType":"array","array":{"dataType":"string"}},
@@ -62,16 +60,37 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "IApplication": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"double"}],"required":true},
+            "type": {"dataType":"string","required":true},
+            "name": {"dataType":"string","required":true},
+            "appType": {"dataType":"string","required":true},
+            "clientId": {"dataType":"string","required":true},
+            "platformList": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"appProfile":{"dataType":"nestedObjectLiteral","nestedProperties":{"appProfileId":{"dataType":"string","required":true},"name":{"dataType":"string","required":true}},"required":true},"platformName":{"dataType":"string"},"platformId":{"dataType":"string","required":true}}}},
+            "grant_types": {"dataType":"array","array":{"dataType":"string"}},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "IApplicationUpdateParams": {
         "dataType": "refObject",
         "properties": {
             "name": {"dataType":"string"},
-            "clientId": {"dataType":"string"},
-            "clientSecret": {"dataType":"string"},
             "appType": {"dataType":"string"},
             "redirectUri": {"dataType":"string"},
             "platformList": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"appProfile":{"dataType":"nestedObjectLiteral","nestedProperties":{"appProfileName":{"dataType":"string","required":true},"appProfileBosConfigId":{"dataType":"string","required":true},"appProfileAdminId":{"dataType":"string","required":true}},"required":true},"platformName":{"dataType":"string"},"platformId":{"dataType":"string","required":true}}}},
             "grant_types": {"dataType":"array","array":{"dataType":"string"}},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "IApplicationSecretRotationResult": {
+        "dataType": "refObject",
+        "properties": {
+            "clientId": {"dataType":"string","required":true},
+            "clientSecret": {"dataType":"string","required":true},
         },
         "additionalProperties": false,
     },
@@ -122,11 +141,18 @@ const models: TsoaRoute.Models = {
         "dataType": "refObject",
         "properties": {
             "id": {"dataType":"string","required":true},
-            "name": {"dataType":"string","required":true},
             "type": {"dataType":"string","required":true},
-            "date": {"dataType":"string","required":true},
+            "name": {"dataType":"string","required":true},
+            "date": {"dataType":"double","required":true},
+            "category": {"dataType":"string","required":true},
+            "event": {"dataType":"string","required":true},
+            "action": {"dataType":"string","required":true},
+            "outcome": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["success"]},{"dataType":"enum","enums":["failure"]},{"dataType":"enum","enums":["completed"]}],"required":true},
             "message": {"dataType":"string","required":true},
-            "actor": {"dataType":"nestedObjectLiteral","nestedProperties":{"actorName":{"dataType":"string","required":true},"actorId":{"dataType":"string","required":true}},"required":true},
+            "changes": {"dataType":"array","array":{"dataType":"string"},"required":true},
+            "actor": {"dataType":"nestedObjectLiteral","nestedProperties":{"actorType":{"dataType":"string","required":true},"actorName":{"dataType":"string","required":true},"actorId":{"dataType":"string","required":true}},"required":true},
+            "subject": {"dataType":"nestedObjectLiteral","nestedProperties":{"subjectType":{"dataType":"string","required":true},"subjectName":{"dataType":"string","required":true},"subjectId":{"dataType":"string","required":true}},"required":true},
+            "parentsInfo": {"dataType":"nestedObjectLiteral","nestedProperties":{"Gparent":{"dataType":"nestedObjectLiteral","nestedProperties":{"name":{"dataType":"string","required":true},"type":{"dataType":"string","required":true},"id":{"dataType":"string","required":true}},"required":true},"parent":{"dataType":"nestedObjectLiteral","nestedProperties":{"name":{"dataType":"string","required":true},"type":{"dataType":"string","required":true},"id":{"dataType":"string","required":true}},"required":true}},"required":true},
         },
         "additionalProperties": false,
     },
@@ -146,14 +172,13 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "IUser": {
+    "IUserCreationResult": {
         "dataType": "refObject",
         "properties": {
             "id": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"double"}],"required":true},
             "type": {"dataType":"string"},
             "name": {"dataType":"string"},
             "userName": {"dataType":"string"},
-            "password": {"dataType":"string"},
             "email": {"dataType":"string"},
             "telephone": {"dataType":"string"},
             "info": {"dataType":"string"},
@@ -161,6 +186,7 @@ const models: TsoaRoute.Models = {
             "userType": {"ref":"IUserType","required":true},
             "grant_types": {"dataType":"array","array":{"dataType":"string"}},
             "platformList": {"dataType":"array","array":{"dataType":"refObject","ref":"IPlatformList"}},
+            "initialPassword": {"dataType":"string","required":true},
         },
         "additionalProperties": false,
     },
@@ -169,12 +195,28 @@ const models: TsoaRoute.Models = {
         "dataType": "refObject",
         "properties": {
             "userName": {"dataType":"string","required":true},
-            "password": {"dataType":"string","required":true},
+            "email": {"dataType":"string"},
+            "telephone": {"dataType":"string"},
+            "info": {"dataType":"string"},
+            "userType": {"ref":"IUserType"},
+            "platformList": {"dataType":"array","array":{"dataType":"refObject","ref":"IPlatformList"}},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "IUser": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"double"}],"required":true},
+            "type": {"dataType":"string"},
+            "name": {"dataType":"string"},
+            "userName": {"dataType":"string"},
             "email": {"dataType":"string"},
             "telephone": {"dataType":"string"},
             "info": {"dataType":"string"},
             "mustChangePassword": {"dataType":"boolean"},
-            "userType": {"ref":"IUserType"},
+            "userType": {"ref":"IUserType","required":true},
+            "grant_types": {"dataType":"array","array":{"dataType":"string"}},
             "platformList": {"dataType":"array","array":{"dataType":"refObject","ref":"IPlatformList"}},
         },
         "additionalProperties": false,
@@ -200,6 +242,15 @@ const models: TsoaRoute.Models = {
             "authAdminPassword": {"dataType":"string"},
             "userLastPassword": {"dataType":"string"},
             "newPassword": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "IUserPasswordResetResult": {
+        "dataType": "refObject",
+        "properties": {
+            "userName": {"dataType":"string","required":true},
+            "temporaryPassword": {"dataType":"string","required":true},
         },
         "additionalProperties": false,
     },
@@ -261,11 +312,18 @@ const models: TsoaRoute.Models = {
         "dataType": "refObject",
         "properties": {
             "id": {"dataType":"string","required":true},
-            "name": {"dataType":"string","required":true},
             "type": {"dataType":"string","required":true},
-            "date": {"dataType":"string","required":true},
+            "name": {"dataType":"string","required":true},
+            "date": {"dataType":"double","required":true},
+            "category": {"dataType":"string","required":true},
+            "event": {"dataType":"string","required":true},
+            "action": {"dataType":"string","required":true},
+            "outcome": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["success"]},{"dataType":"enum","enums":["failure"]},{"dataType":"enum","enums":["completed"]}],"required":true},
             "message": {"dataType":"string","required":true},
-            "actor": {"dataType":"nestedObjectLiteral","nestedProperties":{"actorName":{"dataType":"string","required":true},"actorId":{"dataType":"string","required":true}},"required":true},
+            "changes": {"dataType":"array","array":{"dataType":"string"},"required":true},
+            "actor": {"dataType":"nestedObjectLiteral","nestedProperties":{"actorType":{"dataType":"string","required":true},"actorName":{"dataType":"string","required":true},"actorId":{"dataType":"string","required":true}},"required":true},
+            "subject": {"dataType":"nestedObjectLiteral","nestedProperties":{"subjectType":{"dataType":"string","required":true},"subjectName":{"dataType":"string","required":true},"subjectId":{"dataType":"string","required":true}},"required":true},
+            "parentsInfo": {"dataType":"nestedObjectLiteral","nestedProperties":{"Gparent":{"dataType":"nestedObjectLiteral","nestedProperties":{"name":{"dataType":"string","required":true},"type":{"dataType":"string","required":true},"id":{"dataType":"string","required":true}},"required":true},"parent":{"dataType":"nestedObjectLiteral","nestedProperties":{"name":{"dataType":"string","required":true},"type":{"dataType":"string","required":true},"id":{"dataType":"string","required":true}},"required":true}},"required":true},
         },
         "additionalProperties": false,
     },
@@ -410,27 +468,51 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "statusPlatform": {
+        "dataType": "refEnum",
+        "enums": ["connected","not connected"],
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "IPlatformCreationResult": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string"},
+            "name": {"dataType":"string","required":true},
+            "type": {"dataType":"string","required":true},
+            "statusPlatform": {"ref":"statusPlatform","required":true},
+            "lastSyncTime": {"dataType":"union","subSchemas":[{"dataType":"double"},{"dataType":"enum","enums":[null]}]},
+            "url": {"dataType":"string","required":true},
+            "updateUrl": {"dataType":"string"},
+            "vueClientUrl": {"dataType":"string"},
+            "address": {"dataType":"string"},
+            "TokenBosAdmin": {"dataType":"string"},
+            "TokenAdminBos": {"dataType":"string"},
+            "idPlatformOfAdmin": {"dataType":"string"},
+            "clientId": {"dataType":"string","required":true},
+            "redirectUrl": {"dataType":"string","required":true},
+            "grant_types": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"array","array":{"dataType":"string"}}],"required":true},
+            "userProfiles": {"dataType":"double"},
+            "appProfiles": {"dataType":"double"},
+            "profileClassifyByPriority": {"dataType":"array","array":{"dataType":"string"}},
+            "clientSecret": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "IPlatformCreateRequest": {
         "dataType": "refObject",
         "properties": {
             "name": {"dataType":"string","required":true},
-            "redirectUrl": {"dataType":"string","required":true},
+            "redirectUrl": {"dataType":"string"},
             "url": {"dataType":"string","required":true},
             "vueClientUrl": {"dataType":"string"},
             "updateUrl": {"dataType":"string"},
             "address": {"dataType":"string"},
-            "clientId": {"dataType":"string","required":true},
-            "clientSecret": {"dataType":"string","required":true},
             "grant_types": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"array","array":{"dataType":"string"}}],"required":true},
             "profileClassifyByPriority": {"dataType":"array","array":{"dataType":"string"}},
             "loginServerIds": {"dataType":"array","array":{"dataType":"string"}},
         },
         "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "statusPlatform": {
-        "dataType": "refEnum",
-        "enums": ["connected","not connected"],
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "IPlatform": {
@@ -449,9 +531,10 @@ const models: TsoaRoute.Models = {
             "TokenAdminBos": {"dataType":"string"},
             "idPlatformOfAdmin": {"dataType":"string"},
             "clientId": {"dataType":"string","required":true},
-            "clientSecret": {"dataType":"string"},
             "redirectUrl": {"dataType":"string","required":true},
             "grant_types": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"array","array":{"dataType":"string"}}],"required":true},
+            "userProfiles": {"dataType":"double"},
+            "appProfiles": {"dataType":"double"},
             "profileClassifyByPriority": {"dataType":"array","array":{"dataType":"string"}},
         },
         "additionalProperties": false,
@@ -468,6 +551,15 @@ const models: TsoaRoute.Models = {
             "address": {"dataType":"string"},
             "loginServerIds": {"dataType":"array","array":{"dataType":"string"}},
             "grant_types": {"dataType":"array","array":{"dataType":"string"}},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "IPlatformSecretRotationResult": {
+        "dataType": "refObject",
+        "properties": {
+            "clientId": {"dataType":"string","required":true},
+            "clientSecret": {"dataType":"string","required":true},
         },
         "additionalProperties": false,
     },
@@ -500,11 +592,18 @@ const models: TsoaRoute.Models = {
         "dataType": "refObject",
         "properties": {
             "id": {"dataType":"string","required":true},
-            "name": {"dataType":"string","required":true},
             "type": {"dataType":"string","required":true},
-            "date": {"dataType":"string","required":true},
+            "name": {"dataType":"string","required":true},
+            "date": {"dataType":"double","required":true},
+            "category": {"dataType":"string","required":true},
+            "event": {"dataType":"string","required":true},
+            "action": {"dataType":"string","required":true},
+            "outcome": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["success"]},{"dataType":"enum","enums":["failure"]},{"dataType":"enum","enums":["completed"]}],"required":true},
             "message": {"dataType":"string","required":true},
-            "actor": {"dataType":"nestedObjectLiteral","nestedProperties":{"actorName":{"dataType":"string","required":true},"actorId":{"dataType":"string","required":true}},"required":true},
+            "changes": {"dataType":"array","array":{"dataType":"string"},"required":true},
+            "actor": {"dataType":"nestedObjectLiteral","nestedProperties":{"actorType":{"dataType":"string","required":true},"actorName":{"dataType":"string","required":true},"actorId":{"dataType":"string","required":true}},"required":true},
+            "subject": {"dataType":"nestedObjectLiteral","nestedProperties":{"subjectType":{"dataType":"string","required":true},"subjectName":{"dataType":"string","required":true},"subjectId":{"dataType":"string","required":true}},"required":true},
+            "parentsInfo": {"dataType":"nestedObjectLiteral","nestedProperties":{"Gparent":{"dataType":"nestedObjectLiteral","nestedProperties":{"name":{"dataType":"string","required":true},"type":{"dataType":"string","required":true},"id":{"dataType":"string","required":true}},"required":true},"parent":{"dataType":"nestedObjectLiteral","nestedProperties":{"name":{"dataType":"string","required":true},"type":{"dataType":"string","required":true},"id":{"dataType":"string","required":true}},"required":true}},"required":true},
         },
         "additionalProperties": false,
     },
@@ -757,6 +856,32 @@ export function RegisterRoutes(app: express.Router) {
             }
         });
         // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        app.post('/applications/:applicationId/rotateSecret',
+            authenticateMiddleware([{"jwt":["authAdmin","applications:update"]}]),
+            ...(fetchMiddlewares<RequestHandler>(ApplicationsController)),
+            ...(fetchMiddlewares<RequestHandler>(ApplicationsController.prototype.rotateApplicationSecret)),
+
+            function ApplicationsController_rotateApplicationSecret(request: any, response: any, next: any) {
+            const args = {
+                    applicationId: {"in":"path","name":"applicationId","required":true,"dataType":"string"},
+            };
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = getValidatedArgs(args, request, response);
+
+                const controller = new ApplicationsController();
+
+
+              const promise = controller.rotateApplicationSecret.apply(controller, validatedArgs as any);
+              promiseHandler(controller, promise, response, undefined, next);
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
         app.post('/applications/login',
             ...(fetchMiddlewares<RequestHandler>(ApplicationsController)),
             ...(fetchMiddlewares<RequestHandler>(ApplicationsController.prototype.login)),
@@ -985,6 +1110,32 @@ export function RegisterRoutes(app: express.Router) {
 
 
               const promise = controller.updateUserPassword.apply(controller, validatedArgs as any);
+              promiseHandler(controller, promise, response, undefined, next);
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        app.post('/users/:userId/resetPassword',
+            authenticateMiddleware([{"jwt":["authAdmin","users:password:update"]}]),
+            ...(fetchMiddlewares<RequestHandler>(UsersController)),
+            ...(fetchMiddlewares<RequestHandler>(UsersController.prototype.resetUserPassword)),
+
+            function UsersController_resetUserPassword(request: any, response: any, next: any) {
+            const args = {
+                    userId: {"in":"path","name":"userId","required":true,"dataType":"string"},
+            };
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = getValidatedArgs(args, request, response);
+
+                const controller = new UsersController();
+
+
+              const promise = controller.resetUserPassword.apply(controller, validatedArgs as any);
               promiseHandler(controller, promise, response, undefined, next);
             } catch (err) {
                 return next(err);
@@ -1327,6 +1478,32 @@ export function RegisterRoutes(app: express.Router) {
             }
         });
         // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        app.delete('/logs',
+            authenticateMiddleware([{"jwt":["authAdmin","logs:delete"]}]),
+            ...(fetchMiddlewares<RequestHandler>(LogsController)),
+            ...(fetchMiddlewares<RequestHandler>(LogsController.prototype.deleteLogs)),
+
+            function LogsController_deleteLogs(request: any, response: any, next: any) {
+            const args = {
+                    requestBody: {"in":"body","name":"requestBody","required":true,"dataType":"nestedObjectLiteral","nestedProperties":{"ids":{"dataType":"array","array":{"dataType":"string"},"required":true}}},
+            };
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = getValidatedArgs(args, request, response);
+
+                const controller = new LogsController();
+
+
+              const promise = controller.deleteLogs.apply(controller, validatedArgs as any);
+              promiseHandler(controller, promise, response, undefined, next);
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
         app.get('/logs/getPlatformsLogs',
             authenticateMiddleware([{"jwt":["authAdmin","logs:platforms:read"]}]),
             ...(fetchMiddlewares<RequestHandler>(LogsController)),
@@ -1640,6 +1817,32 @@ export function RegisterRoutes(app: express.Router) {
             }
         });
         // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        app.post('/platforms/:platformId/rotateSecret',
+            authenticateMiddleware([{"jwt":["authAdmin","platforms:update"]}]),
+            ...(fetchMiddlewares<RequestHandler>(PlatformsController)),
+            ...(fetchMiddlewares<RequestHandler>(PlatformsController.prototype.rotatePlatformSecret)),
+
+            function PlatformsController_rotatePlatformSecret(request: any, response: any, next: any) {
+            const args = {
+                    platformId: {"in":"path","name":"platformId","required":true,"dataType":"string"},
+            };
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = getValidatedArgs(args, request, response);
+
+                const controller = new PlatformsController();
+
+
+              const promise = controller.rotatePlatformSecret.apply(controller, validatedArgs as any);
+              promiseHandler(controller, promise, response, undefined, next);
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
         app.get('/platforms/:platformId/getUserProfileList',
             authenticateMiddleware([{"jwt":["authAdmin","platforms:profiles:read"]}]),
             ...(fetchMiddlewares<RequestHandler>(PlatformsController)),
@@ -1902,6 +2105,7 @@ export function RegisterRoutes(app: express.Router) {
 
             function TokensController_verifySession(request: any, response: any, next: any) {
             const args = {
+                    request: {"in":"request","name":"request","required":true,"dataType":"object"},
             };
 
             // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa

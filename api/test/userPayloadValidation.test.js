@@ -5,7 +5,6 @@ const { UserService } = require("../src/routes/authUser/userService");
 describe("user creation and update payload validation", () => {
     const validCreation = {
         userName: " alice ",
-        password: "Correct#Password1",
         email: " alice@example.com ",
         telephone: " +33 1 23 45 67 89 ",
         userType: "Simple User",
@@ -17,8 +16,8 @@ describe("user creation and update payload validation", () => {
         assert.equal(result.userName, "alice");
         assert.equal(result.email, "alice@example.com");
         assert.equal(result.telephone, "+33 1 23 45 67 89");
-        assert.equal(result.mustChangePassword, true);
         assert.equal(result.userType, "Simple User");
+        assert.equal("password" in result, false);
     });
 
     for (const [name, patch, error] of [
@@ -34,6 +33,10 @@ describe("user creation and update payload validation", () => {
             assert.throws(() => validateUserCreationPayload({ ...validCreation, ...patch }), new RegExp(error));
         });
     }
+
+    it("rejects a password supplied by a client", () => {
+        assert.throws(() => validateUserCreationPayload({ ...validCreation, password: "Chosen#Password1" }), /UNKNOWN_USER_FIELD:password/);
+    });
 
     it("accepts explicit clearing of optional update fields", () => {
         assert.deepEqual(validateUserUpdatePayload({ email: "", telephone: "", info: "" }), { email: "", telephone: "", info: "" });

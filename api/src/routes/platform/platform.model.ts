@@ -23,6 +23,7 @@
  */
 
 import { CONNECTION_METHODS } from "../../constant";
+import { ILog } from "../logs/log.model";
 
 export interface ISAMLAuthenticationInfo {
 	issuer: string;
@@ -75,9 +76,10 @@ export interface IPlatform {
 	TokenAdminBos?: string;
 	idPlatformOfAdmin?: string;
 	clientId: string;
-	clientSecret?: string;
 	redirectUrl: string;
 	grant_types: string | string[];
+	userProfiles?: number;
+	appProfiles?: number;
 	profileClassifyByPriority?: string[];
 	// authentication_method: CONNECTION_METHODS;
 	// authentication_info?: ISAMLAuthenticationInfo | IOAuthAuthenticationInfo | ILocalAuthenticationInfo;
@@ -85,16 +87,24 @@ export interface IPlatform {
 
 export interface IPlatformCreateRequest {
 	name: string;
-	redirectUrl: string;
+	redirectUrl?: string;
 	url: string;
 	vueClientUrl?: string;
 	updateUrl?: string;
 	address?: string;
-	clientId: string;
-	clientSecret: string;
 	grant_types: string | string[];
 	profileClassifyByPriority?: string[];
 	loginServerIds?: string[];
+}
+
+export interface IPlatformCreationResult extends IPlatform {
+	/** Returned only once by POST /platforms. */
+	clientSecret: string;
+}
+
+export interface IPlatformSecretRotationResult {
+	clientId: string;
+	clientSecret: string;
 }
 
 export interface IplateformUpdate {
@@ -169,14 +179,4 @@ export enum statusPlatform {
 	// "not registered" = "not registered",
 }
 
-export interface IPlatformLogs {
-	id: string;
-	name: string;
-	type: string;
-	date: string;
-	message: string;
-	actor: {
-		actorId: string;
-		actorName: string;
-	};
-}
+export interface IPlatformLogs extends ILog {}

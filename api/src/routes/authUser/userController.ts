@@ -24,7 +24,7 @@
 
 import { Body, Controller, Delete, Get, Path, Post, Put, Request, Route, Security, SuccessResponse, Tags } from "tsoa";
 import * as express from "express";
-import { IUser, IUserCreationParams, IUserUpdateParams, IUserLoginParams, IAuthAdminUpdateParams, IUserLogs, IUpdateUserPassword } from "./user.model";
+import { IUser, IUserCreationParams, IUserCreationResult, IUserPasswordResetResult, IUserUpdateParams, IUserLoginParams, IAuthAdminUpdateParams, IUserLogs, IUpdateUserPassword } from "./user.model";
 import { UserService } from "./userService";
 import { IUserSession, IUserToken } from "../tokens/token.model";
 import { TokensService } from "../tokens/tokenService";
@@ -38,9 +38,10 @@ export class UsersController extends Controller {
 	@Security("jwt", [SCOPES.authAdmin, SCOPES.usersCreate])
 	@SuccessResponse("201", "Created") // Custom success response
 	@Post()
-	public async createUser(@Body() requestBody: IUserCreationParams): Promise<IUser | { error: string }> {
+	public async createUser(@Body() requestBody: IUserCreationParams): Promise<IUserCreationResult | { error: string }> {
 		try {
 			let user = await UserService.getInstance().createUser(requestBody);
+			this.setHeader("Cache-Control", "no-store");
 			this.setStatus(HttpStatusCode.CREATED);
 			return user;
 		} catch (error: any) {
@@ -121,6 +122,20 @@ export class UsersController extends Controller {
 			const userUpdated = await UserService.getInstance().updateUserPassword(userName, requestBody);
 			this.setStatus(HttpStatusCode.OK);
 			return userUpdated;
+		} catch (error: any) {
+			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
+			return { error: error.message };
+		}
+	}
+
+	@Security("jwt", [SCOPES.authAdmin, SCOPES.usersPasswordUpdate])
+	@Post("{userId}/resetPassword")
+	public async resetUserPassword(@Path() userId: string): Promise<IUserPasswordResetResult | { error: string }> {
+		try {
+			const result = await UserService.getInstance().resetUserPassword(userId);
+			this.setHeader("Cache-Control", "no-store");
+			this.setStatus(HttpStatusCode.OK);
+			return result;
 		} catch (error: any) {
 			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
 			return { error: error.message };

@@ -10,6 +10,7 @@ describe("HttpOnly session controllers", () => {
     const tokenService = TokensService.getInstance();
     let originalLoginAuthAdmin;
     let originalLogin;
+    let originalGetUser;
     let originalCheckPlatformToken;
     let originalRemoveToken;
     let originalCookieSecure;
@@ -17,6 +18,7 @@ describe("HttpOnly session controllers", () => {
     before(() => {
         originalLoginAuthAdmin = userService.loginAuthAdmin;
         originalLogin = userService.login;
+        originalGetUser = userService.getUser;
         originalCheckPlatformToken = tokenService.checkIfItsPlatformToken;
         originalRemoveToken = tokenService.removeToken;
         originalCookieSecure = process.env.AUTH_COOKIE_SECURE;
@@ -26,6 +28,7 @@ describe("HttpOnly session controllers", () => {
     after(() => {
         userService.loginAuthAdmin = originalLoginAuthAdmin;
         userService.login = originalLogin;
+        userService.getUser = originalGetUser;
         tokenService.checkIfItsPlatformToken = originalCheckPlatformToken;
         tokenService.removeToken = originalRemoveToken;
         if (originalCookieSecure === undefined) delete process.env.AUTH_COOKIE_SECURE;
@@ -86,6 +89,17 @@ describe("HttpOnly session controllers", () => {
         assert.equal(selectedPlatformId, "platform-id");
         assert.equal(result.token, "user-secret-jwt");
         assert.deepEqual(cookieCalls, []);
+    });
+
+    it("returns the username from the authenticated session", async () => {
+        userService.getUser = async (userId) => {
+            assert.equal(userId, "admin-id");
+            return { userName: "authAdmin" };
+        };
+
+        const result = await new TokensController().verifySession({ user: { userId: "admin-id" } });
+
+        assert.deepEqual(result, { authenticated: true, userName: "authAdmin" });
     });
 
     it("revokes the cookie token and clears the cookie on logout", async () => {

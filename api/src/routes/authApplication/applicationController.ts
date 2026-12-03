@@ -23,7 +23,7 @@
  */
 
 import { Body, Controller, Delete, Get, Path, Post, Put, Route, Security, SuccessResponse, Tags } from "tsoa";
-import { IApplication, IApplicationCreationParams, IApplicationUpdateParams, IApplicationLoginParams, IApplicationLogs } from "./application.model";
+import { IApplication, IApplicationCreationParams, IApplicationCreationResult, IApplicationSecretRotationResult, IApplicationUpdateParams, IApplicationLoginParams, IApplicationLogs } from "./application.model";
 import { ApplicationService } from "./applicationService";
 import { IApplicationToken } from "../tokens/token.model";
 import { HttpStatusCode } from "../../utilities/http-status-code";
@@ -37,9 +37,10 @@ export class ApplicationsController extends Controller {
 	@Security("jwt", [SCOPES.authAdmin, SCOPES.applicationsCreate])
 	@SuccessResponse("201", "Created") // Custom success response
 	@Post()
-	public async createApplication(@Body() requestBody: IApplicationCreationParams): Promise<IApplication | { error: string }> {
+	public async createApplication(@Body() requestBody: IApplicationCreationParams): Promise<IApplicationCreationResult | { error: string }> {
 		try {
 			let application = await applicationService.createApplication(requestBody);
+			this.setHeader("Cache-Control", "no-store");
 			this.setStatus(HttpStatusCode.CREATED);
 			return application;
 		} catch (error: any) {
@@ -95,6 +96,20 @@ export class ApplicationsController extends Controller {
 
 			this.setStatus(HttpStatusCode.OK);
 			return updated;
+		} catch (error: any) {
+			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
+			return { error: error.message };
+		}
+	}
+
+	@Security("jwt", [SCOPES.authAdmin, SCOPES.applicationsUpdate])
+	@Post("{applicationId}/rotateSecret")
+	public async rotateApplicationSecret(@Path() applicationId: string): Promise<IApplicationSecretRotationResult | { error: string }> {
+		try {
+			const credentials = await applicationService.rotateClientSecret(applicationId);
+			this.setHeader("Cache-Control", "no-store");
+			this.setStatus(HttpStatusCode.OK);
+			return credentials;
 		} catch (error: any) {
 			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
 			return { error: error.message };
