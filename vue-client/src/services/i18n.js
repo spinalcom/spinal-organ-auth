@@ -9,6 +9,27 @@ const translations = {
     "My account": "Mon compte",
     "Account menu": "Menu du compte",
     Administrator: "Administrateur",
+    "Change password": "Modifier le mot de passe",
+    "Update the password for your authAdmin account.": "Modifiez le mot de passe de votre compte authAdmin.",
+    "Current password": "Mot de passe actuel",
+    "New password": "Nouveau mot de passe",
+    "Confirm new password": "Confirmer le nouveau mot de passe",
+    "Password must be at least 12 characters and include an uppercase letter, a lowercase letter, a number, and a symbol.": "Le mot de passe doit contenir au moins 12 caractères, une majuscule, une minuscule, un chiffre et un symbole.",
+    "The passwords do not match.": "Les mots de passe ne correspondent pas.",
+    "Password updated successfully.": "Mot de passe modifié avec succès.",
+    "Updating…": "Modification…",
+    "Update password": "Modifier le mot de passe",
+    ERROR_PASSWORD: "Le mot de passe actuel est incorrect.",
+    NEW_PASSWORD_REQUIRED: "Le nouveau mot de passe est obligatoire.",
+    PASSWORD_INVALID_FORMAT: "Le format du mot de passe est invalide.",
+    PASSWORD_TOO_SHORT: "Le mot de passe doit contenir au moins 12 caractères.",
+    PASSWORD_TOO_LONG: "Le mot de passe dépasse la longueur maximale autorisée.",
+    PASSWORD_WHITESPACE_FORBIDDEN: "Le mot de passe ne peut pas contenir d’espaces.",
+    PASSWORD_LOWERCASE_REQUIRED: "Le mot de passe doit contenir une minuscule.",
+    PASSWORD_UPPERCASE_REQUIRED: "Le mot de passe doit contenir une majuscule.",
+    PASSWORD_NUMBER_REQUIRED: "Le mot de passe doit contenir un chiffre.",
+    PASSWORD_SPECIAL_CHARACTER_REQUIRED: "Le mot de passe doit contenir un symbole.",
+    PASSWORD_CONTAINS_USERNAME: "Le mot de passe ne peut pas contenir le nom d’utilisateur.",
     "Sign out": "Déconnexion",
     Language: "Langue",
     Administration: "Administration",
@@ -34,6 +55,8 @@ const translations = {
     "Platform API URL": "URL de l’API de la plateforme",
     "Redirect and synchronization URLs are generated automatically.": "Les URL de redirection et de synchronisation sont générées automatiquement.",
     "Authorization grant types": "Types d’autorisation",
+    "Authentication servers": "Serveurs d’authentification",
+    "The local server is linked by default. You can also select external servers.": "Le serveur local est lié par défaut. Vous pouvez aussi sélectionner des serveurs externes.",
     Users: "Utilisateurs",
     user: "utilisateur",
     "Search users, email addresses…": "Rechercher un utilisateur, un e-mail…",
@@ -221,6 +244,11 @@ const translations = {
     "Information and configuration for this {resource}.": "Informations et configuration de {resource}.",
     "Unable to load details.": "Impossible de charger le détail.",
     "PLATFORM PROFILES": "PROFILS DE LA PLATEFORME",
+    "PLATFORM RELATIONS": "RELATIONS DE LA PLATEFORME",
+    "Linked servers and synchronized profiles": "Serveurs liés et profils synchronisés",
+    "{count} servers · {profiles} profiles": "{count} serveur(s) · {profiles} profil(s)",
+    "Unable to load authentication servers.": "Impossible de charger les serveurs d’authentification.",
+    "No authentication servers linked.": "Aucun serveur d’authentification lié.",
     "Synchronized profiles": "Profils synchronisés",
     "{count} profiles": "{count} profil(s)",
     "Unable to load profiles.": "Impossible de charger les profils.",
@@ -250,6 +278,19 @@ const translations = {
     "View details for {resource}": "Consultez les informations disponibles sur cette {resource}.",
     "Select one or more values for {field}.": "Sélectionnez une ou plusieurs valeurs pour « {field} ».",
     "Simple User": "Utilisateur simple"
+  },
+  en: {
+    ERROR_PASSWORD: "The current password is incorrect.",
+    NEW_PASSWORD_REQUIRED: "The new password is required.",
+    PASSWORD_INVALID_FORMAT: "The password format is invalid.",
+    PASSWORD_TOO_SHORT: "The password must contain at least 12 characters.",
+    PASSWORD_TOO_LONG: "The password exceeds the maximum allowed length.",
+    PASSWORD_WHITESPACE_FORBIDDEN: "The password cannot contain whitespace.",
+    PASSWORD_LOWERCASE_REQUIRED: "The password must contain a lowercase letter.",
+    PASSWORD_UPPERCASE_REQUIRED: "The password must contain an uppercase letter.",
+    PASSWORD_NUMBER_REQUIRED: "The password must contain a number.",
+    PASSWORD_SPECIAL_CHARACTER_REQUIRED: "The password must contain a symbol.",
+    PASSWORD_CONTAINS_USERNAME: "The password cannot contain the username."
   }
 };
 
@@ -265,7 +306,7 @@ export function setLocale(language) {
 }
 
 export function t(message, values = {}) {
-  const translated = locale.value === "fr" ? translations.fr[message] || message : message;
+  const translated = translations[locale.value][message] || message;
   return translated.replace(/\{(\w+)\}/g, (placeholder, key) =>
     Object.prototype.hasOwnProperty.call(values, key) ? values[key] : placeholder
   );

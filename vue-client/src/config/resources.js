@@ -11,6 +11,7 @@ export const resources = {
     columns: [
       { key: "name", label: "Name" },
       { key: "clientId", label: "Client ID" },
+      { key: "loginServers", label: "Servers", format: "count" },
       { key: "userProfiles", label: "User profiles", format: "count" },
       { key: "appProfiles", label: "Application profiles", format: "count" },
       { key: "lastSyncTime", label: "Last sync", format: "date" }
@@ -31,6 +32,16 @@ export const resources = {
         options: ["client_credentials", "password", "refresh_token", "authorization_code"],
         multiple: true,
         required: true
+      },
+      {
+        key: "loginServerIds",
+        label: "Authentication servers",
+        type: "select",
+        options: [],
+        multiple: true,
+        required: true,
+        wide: true,
+        help: "The local server is linked by default. You can also select external servers."
       },
     ]
   },

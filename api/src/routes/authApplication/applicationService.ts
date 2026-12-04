@@ -36,6 +36,7 @@ import { PlatformService } from "../platform/platformServices";
 import { TokensService } from "../tokens/tokenService";
 import { updateProfileRelations } from "../platform/profileRelations";
 import { generateClientId, generateClientSecret } from "../../security/generatedCredentials";
+import { requirePlatformProfile } from "../../security/platformProfileAccess";
 const bcrypt = require("bcrypt");
 
 export class ApplicationService {
@@ -88,7 +89,7 @@ export class ApplicationService {
 		return { ...created, clientSecret };
 	}
 
-	public async login(applicationLoginParams: IApplicationLoginParams): Promise<IApplicationToken> {
+	public async login(applicationLoginParams: IApplicationLoginParams, platformId?: string): Promise<IApplicationToken> {
 		const app = await this.findApplicationByClientId(applicationLoginParams.clientId);
 		const storedSecret = app?.info?.clientSecret?.get();
 
@@ -99,7 +100,7 @@ export class ApplicationService {
 		if (!storedSecret.startsWith("$2")) app.info.clientSecret.set(await bcrypt.hash(applicationLoginParams.clientSecret, 10));
 
 		const platforms = await this._getApplicationPlatforms(app);
-		const platformList = this._formatPlatForms(platforms);
+		const platformList = requirePlatformProfile(this._formatPlatForms(platforms), platformId);
 		const tokenNode = await TokensService.getInstance().createToken(app, { applicationId: app.getId().get(), applicationName: app.getName().get() }, platformList, "application");
 
 		await LogsService.getInstance().createLog(app, APPLICATION_LOG_CATEGORY_NAME, EVENTS_NAMES.CONNECTION, EVENTS_REQUEST_NAMES.LOGIN_VALID, EVENTS_REQUEST_NAMES.LOGIN_VALID);

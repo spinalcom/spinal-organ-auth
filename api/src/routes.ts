@@ -493,6 +493,7 @@ const models: TsoaRoute.Models = {
             "grant_types": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"array","array":{"dataType":"string"}}],"required":true},
             "userProfiles": {"dataType":"double"},
             "appProfiles": {"dataType":"double"},
+            "loginServers": {"dataType":"double"},
             "profileClassifyByPriority": {"dataType":"array","array":{"dataType":"string"}},
             "clientSecret": {"dataType":"string","required":true},
         },
@@ -535,6 +536,7 @@ const models: TsoaRoute.Models = {
             "grant_types": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"array","array":{"dataType":"string"}}],"required":true},
             "userProfiles": {"dataType":"double"},
             "appProfiles": {"dataType":"double"},
+            "loginServers": {"dataType":"double"},
             "profileClassifyByPriority": {"dataType":"array","array":{"dataType":"string"}},
         },
         "additionalProperties": false,
@@ -889,6 +891,7 @@ export function RegisterRoutes(app: express.Router) {
             function ApplicationsController_login(request: any, response: any, next: any) {
             const args = {
                     requestBody: {"in":"body","name":"requestBody","required":true,"ref":"IApplicationLoginParams"},
+                    request: {"in":"request","name":"request","required":true,"dataType":"object"},
             };
 
             // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa

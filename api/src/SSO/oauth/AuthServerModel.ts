@@ -7,6 +7,9 @@ import { RefreshTokenService } from "../../routes/tokens/refreshTokenService";
 import { getScope } from "./utils";
 import { PlatformService } from "../../routes/platform/platformServices";
 import { SpinalNode } from "spinal-model-graph";
+import { PLATFORM_TYPE } from "../../constant";
+
+type PlatformClient = Client & { platformId?: string };
 
 export class AuthServerModel implements AuthorizationCodeModel, ClientCredentialsModel, PasswordModel, RefreshTokenModel {
 	private static _instance: AuthServerModel;
@@ -25,11 +28,13 @@ export class AuthServerModel implements AuthorizationCodeModel, ClientCredential
 		const appFound = applications.find((app) => clientId === app.info.clientId?.get() && (clientSecret === app.info.clientSecret?.get() || !clientSecret));
 		if (!appFound) return null;
 
+		const platformId = appFound.getType().get() === PLATFORM_TYPE ? appFound.getId().get() : undefined;
 		return {
 			id: appFound.getId().get(),
 			client_id: appFound.info.clientId?.get(),
 			grants: appFound.info.grant_types?.get() || [],
 			redirectUris: appFound.info.redirectUri?.get() || appFound.info.redirectUrl?.get(),
+			...(platformId && { platformId }),
 		};
 	}
 
@@ -69,6 +74,9 @@ export class AuthServerModel implements AuthorizationCodeModel, ClientCredential
 	public async getUser(username: string, password: string, client: Client): Promise<User | Falsey> {
 		const user = await UserService.getInstance().getUserByCredentials(username, password, false, true, true);
 		if (!user) return null;
+
+		const platformId = (client as PlatformClient).platformId;
+		if (platformId && (await UserService.getInstance().getUserPlatformList(user, platformId)).length === 0) return null;
 
 		const obj = {
 			id: user.getId().get(),

@@ -29,7 +29,7 @@ export function RegisterSamlRoutes(app: express.Application) {
 			try {
 				const resData: any = await convertSSOData(data.user, data.platform);
 				res.status(HttpStatusCode.OK);
-				return sendResponseToClientUrl(res, data.platform, data.platform.url, resData);
+				return await sendResponseToClientUrl(res, data.platform, data.platform.url, resData);
 			} catch (error: Error | any) {
 				// res.status(HttpStatusCode.INTERNAL_SERVER_ERROR).send({ status: HttpStatusCode.INTERNAL_SERVER_ERROR, message: error.message })
 				return res.status(HttpStatusCode.MOVED_PERMANENTLY).redirect(`/login/${data.platform.id}?error=true&error_description=${error.message}`);

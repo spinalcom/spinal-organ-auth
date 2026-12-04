@@ -22,12 +22,14 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { Body, Controller, Delete, Get, Path, Post, Put, Route, Security, SuccessResponse, Tags } from "tsoa";
+import { Body, Controller, Delete, Get, Path, Post, Put, Request, Route, Security, SuccessResponse, Tags } from "tsoa";
+import * as express from "express";
 import { IApplication, IApplicationCreationParams, IApplicationCreationResult, IApplicationSecretRotationResult, IApplicationUpdateParams, IApplicationLoginParams, IApplicationLogs } from "./application.model";
 import { ApplicationService } from "./applicationService";
 import { IApplicationToken } from "../tokens/token.model";
 import { HttpStatusCode } from "../../utilities/http-status-code";
 import { SCOPES } from "../../constant";
+import { TokensService } from "../tokens/tokenService";
 
 let applicationService = ApplicationService.getInstance();
 
@@ -117,9 +119,18 @@ export class ApplicationsController extends Controller {
 	}
 
 	@Post("/login")
-	public async login(@Body() requestBody: IApplicationLoginParams): Promise<IApplicationToken | { error: string }> {
+	public async login(@Body() requestBody: IApplicationLoginParams, @Request() request: express.Request): Promise<IApplicationToken | { error: string }> {
 		try {
-			const appToken = await applicationService.login(requestBody);
+			const platformHeader = request.headers["x-access-token"];
+			const platformToken = Array.isArray(platformHeader) ? platformHeader[0] : platformHeader;
+			let platformId: string | undefined;
+
+			if (platformToken) {
+				const platform = await TokensService.getInstance().checkIfItsPlatformToken(platformToken);
+				platformId = platform.getId().get();
+			}
+
+			const appToken = await applicationService.login(requestBody, platformId);
 			this.setStatus(HttpStatusCode.OK);
 			return appToken;
 		} catch (error: any) {

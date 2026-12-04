@@ -14,6 +14,13 @@ export async function redirectToLoginPage(req: express.Request, res: express.Res
 		const platformInstance = PlatformService.getInstance();
 		const client_id = req.params?.plateformClientId;
 		if (!client_id) throw { status: HttpStatusCode.BAD_REQUEST, message: "invalid clientId" };
+		const session = (req as any).session;
+		const requestedClientUrl = typeof req.query.clientUrl === "string" ? req.query.clientUrl.trim().replace(/\/$/, "") : "";
+		const clientUrl = requestedClientUrl || session?.loginClientUrl || "";
+		if (!clientUrl) throw { status: HttpStatusCode.BAD_REQUEST, message: "invalid clientUrl" };
+		const parsedClientUrl = new URL(clientUrl);
+		if (!["http:", "https:"].includes(parsedClientUrl.protocol)) throw { status: HttpStatusCode.BAD_REQUEST, message: "invalid clientUrl" };
+		session.loginClientUrl = clientUrl;
 
 		const platform = await platformInstance.getPlateformByClientId(client_id);
 		if (!platform) throw { status: HttpStatusCode.BAD_REQUEST, message: "invalid clientId" };
@@ -82,7 +89,7 @@ async function loginWithLocal(req: express.Request, res: express.Response) {
 		const body = req.body;
 
 		const userToken = await UserService.getInstance().login(body, platform.id);
-		return sendResponseToClientUrl(res, platform, platform.url, userToken);
+		return await sendResponseToClientUrl(res, platform, platform.url, userToken);
 	} catch (error) {
 		console.error(error);
 		const accountLocked = error?.status === HttpStatusCode.LOCKED || error?.message === "ACCOUNT_LOCKED";

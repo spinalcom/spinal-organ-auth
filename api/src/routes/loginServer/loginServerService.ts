@@ -43,6 +43,10 @@ class LoginServerService {
 		return servers.filter((el) => el.getId().get() === serverId || el.info?.authentication_info?.clientId?.get() === serverId);
 	}
 
+	public getLocalServer(): SpinalNode {
+		return this._localServer;
+	}
+
 	public async getServeralServersById(serverIds: string[]) {
 		const servers = await this.context.getChildren(LOGIN_SERVER_RELATION_NAME);
 		return servers.filter((el) => serverIds.includes(el.getId().get()));

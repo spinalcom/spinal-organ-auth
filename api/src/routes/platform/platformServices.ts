@@ -90,6 +90,9 @@ export class PlatformService {
 	public async createPlateform(platformCreationParms: IPlatformCreateRequest): Promise<IPlatformCreationResult> {
 		try {
 			platformCreationParms = validatePlatformCreationPayload(platformCreationParms);
+			if (platformCreationParms.loginServerIds === undefined) {
+				platformCreationParms.loginServerIds = [loginService.getLocalServer().getId().get()];
+			}
 			const clientId = generateClientId();
 			const clientSecret = generateClientSecret();
 			const creationParams = { ...platformCreationParms, clientId, clientSecret: await bcrypt.hash(clientSecret, 10) };
@@ -126,14 +129,16 @@ export class PlatformService {
 		const platforms = await this.getPlatformsNodes();
 
 		return Promise.all(platforms.map(async (platform) => {
-			const [userProfiles, appProfiles] = await Promise.all([
+			const [userProfiles, appProfiles, loginServers] = await Promise.all([
 				platform.getChildren(AUTH_SERVICE_USER_PROFILE_RELATION_NAME),
 				platform.getChildren(AUTH_SERVICE_APP_PROFILE_RELATION_NAME),
+				platform.getChildren(PLATFORM_TO_LOGIN_SERVER),
 			]);
 			return {
 				...this._formatPlatform(platform),
 				userProfiles: userProfiles.length,
 				appProfiles: appProfiles.length,
+				loginServers: loginServers.length,
 			};
 		}));
 	}
@@ -393,15 +398,34 @@ export class PlatformService {
 		});
 	}
 
-	public async getPlatformCookieName(url: string): Promise<string | undefined> {
+	public async getPlatformLoginConfig(url: string, clientUrl: string): Promise<{ cookieName: string; clientUrl: string } | undefined> {
 		const platform = await this.getPlateformByApiUrl(url);
 		if (!platform) return undefined;
 
 		const token = platform.info.TokenAdminBos?.get();
 		return axios
-			.get(`${url}/api/v1/get_bos_cookie_name`, { headers: { Authorization: `Bearer ${token}` } })
-			.then((result) => result.data?.name)
+			.get(`${url}/api/v1/get_bos_cookie_name`, {
+				headers: { Authorization: `Bearer ${token}` },
+				params: { clientUrl },
+			})
+			.then((result) => {
+				const cookieName = result.data?.name;
+				const clientUrl = result.data?.clientUrl;
+				if (typeof cookieName !== "string" || !/^[A-Za-z0-9_-]+$/.test(cookieName)) return undefined;
+				if (typeof clientUrl !== "string") return undefined;
+
+				const parsedClientUrl = new URL(clientUrl);
+				if (!["http:", "https:"].includes(parsedClientUrl.protocol)) return undefined;
+				return { cookieName, clientUrl: clientUrl.replace(/\/$/, "") };
+			})
 			.catch(() => undefined);
+	}
+
+	public async getPlatformCookieName(url: string): Promise<string | undefined> {
+		const platform = await this.getPlateformByApiUrl(url);
+		const clientUrl = platform?.info.vueClientUrl?.get();
+		if (!clientUrl) return undefined;
+		return this.getPlatformLoginConfig(url, clientUrl).then((config) => config?.cookieName);
 	}
 
 	public async updateTokenAdminBosInGraph(platform: string | SpinalNode, token: string): Promise<string> {

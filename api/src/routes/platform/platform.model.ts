@@ -80,6 +80,7 @@ export interface IPlatform {
 	grant_types: string | string[];
 	userProfiles?: number;
 	appProfiles?: number;
+	loginServers?: number;
 	profileClassifyByPriority?: string[];
 	// authentication_method: CONNECTION_METHODS;
 	// authentication_info?: ISAMLAuthenticationInfo | IOAuthAuthenticationInfo | ILocalAuthenticationInfo;

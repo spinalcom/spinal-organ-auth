@@ -1,5 +1,7 @@
 import { createCipheriv, createHash, randomBytes } from "crypto";
 import { IPlatform } from "../routes/platform/platform.model";
+import { PlatformService } from "../routes/platform/platformServices";
+import { setAuthCookie } from "../security/authCookie";
 
 const ENCRYPTION_VERSION = "v1";
 const ENCRYPTION_ALGORITHM = "aes-256-gcm";
@@ -28,10 +30,17 @@ export function encryptClientPayload(data: { [key: string]: any }, clientId: str
 	return [ENCRYPTION_VERSION, encodeBase64Url(iv), encodeBase64Url(authenticationTag), encodeBase64Url(ciphertext)].join(".");
 }
 
-export function sendResponseToClientUrl(res: any, platform: IPlatform, apiUrl: string, data: { [key: string]: any }) {
-	const copy = { ...data, vueClientUrl: platform.vueClientUrl };
-	const encryptedData = encryptClientPayload(copy, platform.clientId);
-	return res.send(formatResponseHtml(platform.redirectUrl, encryptedData));
+export async function sendResponseToClientUrl(res: any, platform: IPlatform, apiUrl: string, data: { [key: string]: any }) {
+	const session = res.req?.session as any;
+	const clientUrl = session?.loginClientUrl;
+	if (typeof clientUrl !== "string" || clientUrl.length === 0) throw new Error("LOGIN_CLIENT_URL_NOT_FOUND");
+	const loginConfig = await PlatformService.getInstance().getPlatformLoginConfig(apiUrl, clientUrl);
+	if (!loginConfig) throw new Error("PLATFORM_LOGIN_CONFIG_NOT_FOUND");
+	if (typeof data?.token !== "string" || data.token.length === 0) throw new Error("INVALID_AUTH_TOKEN");
+
+	setAuthCookie(res, data.token, data.expieredToken, loginConfig.cookieName);
+	delete session.loginClientUrl;
+	return res.redirect(`${loginConfig.clientUrl}/login`);
 }
 
 export function formatResponseHtml(urlCallback: string, data: { [key: string]: any } | string) {

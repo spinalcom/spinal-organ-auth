@@ -1,112 +1,77 @@
-
 new Vue({
     el: '#app',
     vuetify: new Vuetify(),
     async mounted() {
-        this.platformId = location.pathname.split("/").filter(el => el)[1];
-        let serversJson = JSON.parse(servers);
-        const { local, external } = serversJson.reduce((data, ser) => {
-            if (ser.type === "EXTERNAL_SERVER") data.external.push(ser);
-            else data.local.push(ser);
+        try {
+            this.platformId = location.pathname.split("/").filter(Boolean)[1] || "";
+            const config = document.getElementById("authorization-config");
+            if (!config) throw new Error("Authorization server configuration is missing.");
 
-            return data;
-        }, { local: [], external: [] })
+            const servers = JSON.parse(config.dataset.servers || "[]");
+            if (!Array.isArray(servers)) throw new Error("Invalid authorization server configuration.");
 
-        this.localServers = local;
-        this.externalServers = external;
+            const serversByType = servers.reduce((data, server) => {
+                if (server.type === "EXTERNAL_SERVER") data.external.push(server);
+                else data.local.push(server);
+                return data;
+            }, { local: [], external: [] });
 
-        this.queries = this.getQueries();
-        this.credential.userName = this.queries.userName || "";
-        this.credential.password = "";
+            this.localServers = serversByType.local;
+            this.externalServers = serversByType.external;
+            this.queries = this.getQueries();
+            this.credential.userName = this.queries.userName || "";
 
-        // Wait for the credential watcher triggered by the restored username.
-        // Otherwise it hides the authentication error immediately afterwards.
-        await this.$nextTick();
-
-        if (this.queries.error) {
+            await this.$nextTick();
+            if (this.queries.error) {
+                this.hide = false;
+                this.showError = true;
+            }
+        } catch (error) {
+            console.error("Unable to initialize the authorization page.", error);
+            this.initializationError = "Impossible de charger la configuration de connexion. Réessayez plus tard.";
             this.hide = false;
             this.showError = true;
+        } finally {
+            await this.$nextTick();
+            const loading = document.querySelector(".loading");
+            const loginContainer = document.querySelector(".loginAppContainer");
+            if (loading) loading.setAttribute("hidden", "");
+            if (loginContainer) loginContainer.classList.remove("notLoading");
         }
-
-        // this.hidenData = this.$route.query;
-        // this.hiddenKeys = Object.keys(this.hidenData);
-        // if (this.$route.query.error) {
-        //     this.showError = true;
-        //     this.hide = false;
-        // }
     },
     computed: {
         errorMessage() {
+            if (this.initializationError) return this.initializationError;
             if (this.queries.account_locked === "true") {
-                return "Ce compte est temporairement verrouillé. Réessayez plus tard."
+                return "Ce compte est temporairement verrouillé. Réessayez plus tard.";
             }
-            return this.queries.error_description || "incorrect login and/or password !"
+            return this.queries.error_description || "Identifiant ou mot de passe incorrect.";
         }
     },
     data() {
         return {
             showPassword: false,
+            submitting: false,
             showError: false,
             hide: true,
-            hidenData: undefined,
-            hiddenKeys: [],
+            initializationError: "",
             platformId: "",
             credential: {
                 userName: "",
-                password: "",
-                // client_id: this.$route.query.client_id,
-                // redirect_uri: this.$route.query.redirect_uri,
-                // state: this.$route.query.state,
-                // response_type: this.$route.query.response_type,
-                // code_challenge: this.$route.query.code_challenge,
-                // code_challenge_method: this.$route.query.code_challenge_method,
+                password: ""
             },
-            queries: [],
+            queries: {},
             localServers: [],
             externalServers: []
-        }
+        };
     },
     methods: {
         getQueries() {
-            if (!location.search) return {};
-            return location.search.substr(1).split("&").reduce((obj, queryPart) => {
-                const separatorIndex = queryPart.indexOf("=");
-                const rawKey = separatorIndex === -1 ? queryPart : queryPart.slice(0, separatorIndex);
-                const rawValue = separatorIndex === -1 ? "" : queryPart.slice(separatorIndex + 1);
-                const key = decodeURIComponent(rawKey.replace(/\+/g, " "));
-                const value = decodeURIComponent(rawValue.replace(/\+/g, " "));
-                obj[key] = value;
-                return obj;
-            }, {})
-        },
-        decodeCert(cert) {
-            var enc = new TextDecoder("utf-8");
-            var arr = new Uint8Array(cert);
-            return enc.decode(arr);
-        },
-
-        connectWithExternalServer(item) {
-            this.sendRequest(item.id, false);
-        },
-
-        connectWithLocalServer() {
-            const local = this.localServers[0];
-            this.sendRequest(local.id, true);
-        },
-
-        sendRequest(serverId, isLocalServer) {
-            var data = new FormData();
-            if (isLocalServer) {
-                data.append('userName', this.credential.userName);
-                data.append('password', this.credential.password);
-            }
-
-            var xhr = new XMLHttpRequest();
-            xhr.open('POST', `${location.href}/${serverId}`, true);
-
-            xhr.
-
-                xhr.send(data);
+            const queries = {};
+            new URLSearchParams(location.search).forEach((value, key) => {
+                queries[key] = value;
+            });
+            return queries;
         }
     },
     watch: {
@@ -114,7 +79,7 @@ new Vue({
             handler() {
                 this.hide = true;
             },
-            deep: true,
-        },
-    },
-})
+            deep: true
+        }
+    }
+});

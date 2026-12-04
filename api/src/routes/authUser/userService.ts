@@ -39,6 +39,8 @@ import { getPasswordPolicyError } from "./passwordPolicy";
 import { getLoginSecurityConfig, LoginAttemptState, normalizeLoginAttemptState, registerFailedLogin } from "./loginAttemptPolicy";
 import { validateUserCreationPayload, validateUserUpdatePayload } from "./userPayloadValidation";
 import { generateInitialPassword } from "../../security/generatedCredentials";
+import { applyAuthAdminPassword } from "../../security/authAdminPassword";
+import { requirePlatformProfile } from "../../security/platformProfileAccess";
 
 type ValidatedUserCreationParams = IUserCreationParams & { password: string; mustChangePassword: boolean };
 
@@ -160,7 +162,7 @@ export class UserService {
 		}
 
 		const scopes = getUserScopes();
-		const platformList = await this.getUserPlatformList(user, platformId);
+		const platformList = requirePlatformProfile(await this.getUserPlatformList(user, platformId), platformId);
 		const tokenData = await this._generateTokenData(platformList, user, platformId || "");
 
 		const tokenNode = await TokensService.getInstance().createToken(user, tokenData, platformList, "user", scopes);
@@ -229,7 +231,7 @@ export class UserService {
 
 	public async getUserInfoByToken(token: string) {
 		try {
-			const decoded = await TokensService.getInstance().verifyToken(token, "user");
+			const decoded = await TokensService.getInstance().verifyToken(token, undefined, "user");
 			const userInfo = decoded.userInfo;
 			if (userInfo) return userInfo;
 		} catch (error) {}
@@ -394,9 +396,7 @@ export class UserService {
 			throw new OperationError("ERROR_PASSWORD", HttpStatusCode.FORBIDDEN);
 		}
 
-		const newPassword = await bcrypt.hash(requestBody.newPassword, 10);
-		user.info.password.set(newPassword);
-		this._resetLoginAttemptState(user);
+		await applyAuthAdminPassword(user, requestBody.newPassword);
 
 		const keys: (keyof IAuthAdminUpdateParams)[] = ["email", "telephone", "info"];
 

@@ -1555,6 +1555,10 @@
 						"type": "number",
 						"format": "double"
 					},
+					"loginServers": {
+						"type": "number",
+						"format": "double"
+					},
 					"profileClassifyByPriority": {
 						"items": {
 							"type": "string"
@@ -1697,6 +1701,10 @@
 						"format": "double"
 					},
 					"appProfiles": {
+						"type": "number",
+						"format": "double"
+					},
+					"loginServers": {
 						"type": "number",
 						"format": "double"
 					},

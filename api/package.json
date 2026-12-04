@@ -10,6 +10,7 @@
 		"test": "mocha --require ts-node/register \"test/**/*.test.js\"",
 		"start": "npm run build && node --enable-source-maps index.js",
 		"update:application-credentials": "npm run build && node scripts/updateApplicationCredentials.js",
+		"update:auth-admin-password": "npm run build && node scripts/updateAuthAdminPassword.js",
 		"build": "node completeDotEnv.js && npm run swagger-gen && npm run routes-gen && tsc",
 		"clean": "rimraf dist && rimraf node_modules",
 		"swagger-gen": "tsoa swagger",

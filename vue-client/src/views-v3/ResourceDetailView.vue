@@ -15,8 +15,11 @@ const loading = ref(true);
 const syncingPlatformData = ref(false);
 const loadError = ref("");
 const profileLists = ref({ user: [], app: [] });
+const platformServers = ref([]);
 const profilesLoading = ref(false);
+const serversLoading = ref(false);
 const profileError = ref("");
+const serverError = ref("");
 const resource = computed(() => resources[props.resourceKey]);
 const primaryName = computed(() => item.value.name || item.value.userName || t("Details for {resource}", { resource: t(resource.value.singular) }));
 const canManageUser = computed(() =>
@@ -34,6 +37,12 @@ const canManageApplication = computed(() =>
   typeof route.query.id === "string" &&
   Boolean(route.query.id.trim())
 );
+const platformRelationGroups = computed(() => [
+  { key: "servers", title: "Authentication servers", icon: "server", items: platformServers.value },
+  { key: "user", title: "User profiles", icon: "users", items: profileLists.value.user },
+  { key: "app", title: "Application profiles", icon: "apps", items: profileLists.value.app }
+]);
+const platformRelationsLoading = computed(() => profilesLoading.value || serversLoading.value);
 const sensitiveKey = /token|secret|password|credential/i;
 const details = computed(() => {
   const priority = new Map(resource.value.columns.map((column, index) => [column.key, index]));
@@ -78,6 +87,15 @@ function detailLabel(key) {
   const label = resource.value.fields?.find((field) => field.key === key)?.label ||
     resource.value.columns.find((column) => column.key === key)?.label;
   return t(label || key.replace(/([A-Z])/g, " $1"));
+}
+function relationName(group, entry) {
+  return entry.name || entry.label || entry.userProfileName || entry.appProfileName || t("None");
+}
+function relationMeta(group, entry) {
+  if (group.key === "servers") {
+    return [entry.authentication_method, entry.type, entry.id].filter(Boolean).join(" · ");
+  }
+  return entry.id || entry.userProfileId || entry.appProfileId || "—";
 }
 async function resetUserPassword() {
   if (!canManageUser.value || typeof route.query.id !== "string") return;
@@ -242,22 +260,36 @@ onMounted(async () => {
   loading.value = false;
   if (props.resourceKey === "platforms") {
     profilesLoading.value = true;
-    try {
-      const platformId = encodeURIComponent(route.query.id);
-      const [userResponse, appResponse] = await Promise.all([
+    serversLoading.value = true;
+    const platformId = encodeURIComponent(route.query.id);
+    const [profilesResult, serversResult] = await Promise.allSettled([
+      Promise.all([
         api.get(`/platforms/${platformId}/getUserProfileList`),
         api.get(`/platforms/${platformId}/getAppProfileList`)
-      ]);
+      ]),
+      api.get(`/platforms/${platformId}/loginServers`)
+    ]);
+
+    if (profilesResult.status === "fulfilled") {
+      const [userResponse, appResponse] = profilesResult.value;
       profileLists.value = {
         user: Array.isArray(userResponse.data) ? userResponse.data : [],
         app: Array.isArray(appResponse.data) ? appResponse.data : []
       };
-    } catch (error) {
-      profileError.value = getErrorMessage(error);
+    } else {
+      profileError.value = getErrorMessage(profilesResult.reason);
       notify(profileError.value);
-    } finally {
-      profilesLoading.value = false;
     }
+
+    if (serversResult.status === "fulfilled") {
+      platformServers.value = Array.isArray(serversResult.value.data) ? serversResult.value.data : [];
+    } else {
+      serverError.value = getErrorMessage(serversResult.reason);
+      notify(serverError.value);
+    }
+
+    profilesLoading.value = false;
+    serversLoading.value = false;
   }
 });
 </script>
@@ -273,16 +305,19 @@ onMounted(async () => {
         <div class="detail-identity"><span class="detail-icon"><AppIcon :name="resource.icon" :size="28" /></span><div><strong>{{ primaryName }}</strong></div></div>
         <dl class="detail-grid" :class="{ 'platform-detail-grid': props.resourceKey === 'platforms' }"><div v-for="([key, value]) in details" :key="key"><dt><AppIcon :name="detailIcon(key)" :size="14" />{{ detailLabel(key) }}</dt><dd :class="{ json: typeof value === 'object' && !Array.isArray(value) }">{{ display(key, value) }}</dd></div></dl>
         <section v-if="props.resourceKey === 'platforms'" class="platform-profiles">
-          <header><div><span class="eyebrow">{{ t("PLATFORM PROFILES") }}</span><h3>{{ t("Synchronized profiles") }}</h3></div><span>{{ t("{count} profiles", { count: profileLists.user.length + profileLists.app.length }) }}</span></header>
-          <div v-if="profilesLoading" class="loading-line"></div>
-          <div v-else-if="profileError" class="inline-alert" role="alert">{{ t("Unable to load profiles.") }} {{ profileError }}</div>
-          <div v-else class="profile-list-grid">
-            <article v-for="group in [{ key: 'user', title: 'User profiles', idKey: 'userProfileId', icon: 'users' }, { key: 'app', title: 'Application profiles', idKey: 'appProfileId', icon: 'apps' }]" :key="group.key" class="profile-list-card">
-              <h4><span class="nav-item-icon"><AppIcon :name="group.icon" :size="17" /></span>{{ group.title }}<b>{{ profileLists[group.key].length }}</b></h4>
-              <ul v-if="profileLists[group.key].length"><li v-for="profile in profileLists[group.key]" :key="profile.id || profile[group.idKey]"><span><strong>{{ profile.name }}</strong><small>{{ profile[group.idKey] }}</small></span><i></i></li></ul>
-              <p v-else>{{ t("No profiles available.") }}</p>
-            </article>
-          </div>
+          <header><div><span class="eyebrow">{{ t("PLATFORM RELATIONS") }}</span><h3>{{ t("Linked servers and synchronized profiles") }}</h3></div><span>{{ t("{count} servers · {profiles} profiles", { count: platformServers.length, profiles: profileLists.user.length + profileLists.app.length }) }}</span></header>
+          <div v-if="platformRelationsLoading" class="loading-line"></div>
+          <template v-else>
+            <div v-if="profileError" class="inline-alert" role="alert">{{ t("Unable to load profiles.") }} {{ profileError }}</div>
+            <div v-if="serverError" class="inline-alert" role="alert">{{ t("Unable to load authentication servers.") }} {{ serverError }}</div>
+            <div class="profile-list-grid platform-relation-grid">
+              <article v-for="group in platformRelationGroups" :key="group.key" class="profile-list-card">
+                <h4><span class="nav-item-icon"><AppIcon :name="group.icon" :size="17" /></span>{{ t(group.title) }}<b>{{ group.items.length }}</b></h4>
+                <ul v-if="group.items.length"><li v-for="entry in group.items" :key="entry.id || entry.userProfileId || entry.appProfileId || relationName(group, entry)"><span><strong>{{ relationName(group, entry) }}</strong><small>{{ relationMeta(group, entry) }}</small></span><i></i></li></ul>
+                <p v-else>{{ group.key === "servers" ? t("No authentication servers linked.") : t("No profiles available.") }}</p>
+              </article>
+            </div>
+          </template>
         </section>
       </template>
     </div>

@@ -32,7 +32,7 @@ export function RegisterOpenIdRoutes(app: express.Application) {
 					const resData: any = await convertSSOData(userinfo as any, platform as any);
 
 					res.status(HttpStatusCode.OK);
-					return sendResponseToClientUrl(res, platform as any, (platform as any).url, resData);
+					return await sendResponseToClientUrl(res, platform as any, (platform as any).url, resData);
 				} catch (error: any) {
 					return res.status(HttpStatusCode.MOVED_PERMANENTLY).redirect(`/login/${(platform as any).id as string}?error=true&error_description=${error.message}`);
 				}

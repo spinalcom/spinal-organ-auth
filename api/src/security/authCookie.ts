@@ -42,6 +42,7 @@ export function getAuthCookieOptions(expirationInSeconds?: number): express.Cook
 }
 
 export function setAuthCookie(response: express.Response, token: string, expirationInSeconds?: number, cookieName = AUTH_COOKIE_NAME): void {
+	if (!COOKIE_NAME_PATTERN.test(cookieName)) throw new Error("INVALID_AUTH_COOKIE_NAME");
 	response.cookie(cookieName, token, getAuthCookieOptions(expirationInSeconds));
 }
 

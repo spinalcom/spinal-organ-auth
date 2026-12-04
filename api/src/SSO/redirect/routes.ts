@@ -19,7 +19,7 @@ export function registerRedirectToBosRoute(app: express.Application) {
 			if (!platform || !apiUrl) throw { status: HttpStatusCode.BAD_REQUEST, message: "platform not found" };
 
 			res.status(HttpStatusCode.OK);
-			return sendResponseToClientUrl(res, platform, apiUrl, tokenInfo);
+			return await sendResponseToClientUrl(res, platform, apiUrl, tokenInfo);
 		} catch (error: any) {
 			const code = (error as any).status || HttpStatusCode.INTERNAL_SERVER_ERROR;
 			res.status(code).send({ error: (error as any).message });

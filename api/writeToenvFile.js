@@ -22,14 +22,14 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
+const dotenv = require('dotenv');
 
 const envFilePath = path.resolve(__dirname, '.env');
 
-const ensureEnvFileExists = () => {
-  if (!fs.existsSync(envFilePath)) {
-    fs.writeFileSync(envFilePath, `  
+const ensureEnvFileExists = (filePath = envFilePath) => {
+  if (!fs.existsSync(filePath)) {
+    fs.writeFileSync(filePath, `
 # Hub info
 ORGAN_NAME=""
 SPINAL_USER_ID=''
@@ -63,10 +63,10 @@ AUTH_COOKIE_SAME_SITE="lax"
 };
 
 // read .env file & convert to array
-const readEnvVars = () => {
-  ensureEnvFileExists();
-  const content = fs.readFileSync(envFilePath, 'utf-8');
-  return content ? content.split(os.EOL) : [];
+const readEnvVars = (filePath = envFilePath) => {
+  ensureEnvFileExists(filePath);
+  const content = fs.readFileSync(filePath, 'utf-8');
+  return content ? content.split(/\r?\n/) : [];
 };
 
 function getEnvValue(key) {
@@ -76,20 +76,37 @@ function getEnvValue(key) {
   return matchedLine !== undefined ? matchedLine.split('=')[1] : null;
 }
 
-function setEnvValue(key, value) {
-  const envVars = readEnvVars();
-  const targetLine = envVars.find((line) => line.split('=')[0] === key);
-  if (targetLine !== undefined) {
-    // update existing line
-    const targetLineIndex = envVars.indexOf(targetLine);
-    // replace the key/value with the new value
-    envVars.splice(targetLineIndex, 1, `${key}="${value}"`);
-  } else {
-    // create new key value
-    envVars.push(`${key}="${value}"`);
+function formatEnvValue(key, value) {
+  const candidates = [value, `"${value}"`, `'${value}'`, `\`${value}\``];
+  for (const candidate of candidates) {
+    if (dotenv.parse(`${key}=${candidate}`)[key] === value) return candidate;
   }
-  // write everything back to the file system
-  fs.writeFileSync(envFilePath, envVars.join(os.EOL));
+  throw new Error(`Unable to safely store ${key} in .env.`);
+}
+
+function setEnvValue(key, value, filePath = envFilePath) {
+  const stringValue = String(value);
+  const formattedValue = formatEnvValue(key, stringValue);
+  ensureEnvFileExists(filePath);
+
+  const content = fs.readFileSync(filePath, 'utf-8');
+  const envVars = content ? content.split(/\r?\n/) : [];
+  const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const targetPattern = new RegExp(`^\\s*(?:export\\s+)?${escapedKey}\\s*=`);
+  const targetIndexes = [];
+
+  envVars.forEach((line, index) => {
+    if (targetPattern.test(line)) targetIndexes.push(index);
+  });
+
+  if (targetIndexes.length === 0) {
+    envVars.push(`${key}=${formattedValue}`);
+  } else {
+    for (const index of targetIndexes) envVars[index] = `${key}=${formattedValue}`;
+  }
+
+  const newline = content.includes('\r\n') ? '\r\n' : '\n';
+  fs.writeFileSync(filePath, envVars.join(newline));
 }
 
 // examples

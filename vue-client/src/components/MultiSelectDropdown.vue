@@ -6,24 +6,37 @@ const props = defineProps({
   modelValue: { type: Array, default: () => [] },
   options: { type: Array, required: true },
   label: { type: String, required: true },
-  placeholder: { type: String, default: "Select…" }
+  placeholder: { type: String, default: "Select…" },
+  disabled: { type: Boolean, default: false }
 });
 const emit = defineEmits(["update:modelValue"]);
 const root = ref(null);
 const open = ref(false);
-const selectedLabel = computed(() => props.modelValue.length
-  ? props.modelValue.join(", ")
-  : t(props.placeholder));
+
+function optionValue(option) {
+  return option && typeof option === "object" ? option.value : option;
+}
+
+function optionLabel(option) {
+  return option && typeof option === "object" ? option.label : option;
+}
+
+const selectedLabel = computed(() => {
+  if (!props.modelValue.length) return t(props.placeholder);
+  const labels = new Map(props.options.map((option) => [optionValue(option), optionLabel(option)]));
+  return props.modelValue.map((value) => labels.get(value) || value).join(", ");
+});
 
 function isSelected(option) {
-  return props.modelValue.includes(option);
+  return props.modelValue.includes(optionValue(option));
 }
 
 function toggleOption(option) {
+  const value = optionValue(option);
   const selected = new Set(props.modelValue);
-  if (selected.has(option)) selected.delete(option);
-  else selected.add(option);
-  emit("update:modelValue", props.options.filter((value) => selected.has(value)));
+  if (selected.has(value)) selected.delete(value);
+  else selected.add(value);
+  emit("update:modelValue", props.options.map(optionValue).filter((optionValue) => selected.has(optionValue)));
 }
 
 function closeOnOutsideClick(event) {
@@ -46,6 +59,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", closeOnOutside
       :aria-label="`${t(label)}: ${selectedLabel}`"
       :aria-expanded="open"
       aria-haspopup="true"
+      :disabled="disabled"
       @click="open = !open"
     >
       <span>{{ selectedLabel }}</span>
@@ -54,14 +68,14 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", closeOnOutside
     <div v-if="open" class="multi-select-menu">
       <button
         v-for="option in options"
-        :key="option"
+        :key="optionValue(option)"
         type="button"
         class="multi-select-option"
         :aria-pressed="isSelected(option)"
         @click="toggleOption(option)"
       >
         <span class="multi-select-check" :class="{ checked: isSelected(option) }" aria-hidden="true"></span>
-        {{ t(option) }}
+        {{ t(optionLabel(option)) }}
       </button>
     </div>
   </div>
@@ -74,6 +88,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", closeOnOutside
   gap: 12px; border: 1px solid var(--border); border-radius: 6px; background: #fff; text-align: left; font-size: 13px; cursor: pointer;
 }
 .multi-select-trigger:focus-visible { outline: 0; border-color: #708798; box-shadow: 0 0 0 3px rgba(112,135,152,.12); }
+.multi-select-trigger:disabled { background: #eaf0f2; color: #7a8791; cursor: not-allowed; }
 .multi-select-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .multi-select-trigger i { width: 8px; height: 8px; flex: 0 0 8px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform .18s ease; }
 .multi-select-trigger i.rotated { transform: rotate(225deg) translate(-2px, -1px); }

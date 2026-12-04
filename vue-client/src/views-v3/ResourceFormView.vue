@@ -5,7 +5,7 @@ import AppIcon from "../components/AppIcon.vue";
 import MultiSelectDropdown from "../components/MultiSelectDropdown.vue";
 import ProfileAssignments from "../components/ProfileAssignments.vue";
 import { resources } from "../config/resources";
-import { fetchItem, getErrorMessage, saveItem } from "../services/api";
+import { api, fetchItem, getErrorMessage, saveItem } from "../services/api";
 import { notify, ui } from "../services/ui";
 import { locale, t } from "../services/i18n";
 
@@ -17,6 +17,7 @@ const loading = ref(false);
 const saving = ref(false);
 const loadError = ref("");
 const assignmentError = ref("");
+const serverOptions = ref([]);
 const validationErrors = reactive({});
 const resource = computed(() => resources[props.resourceKey]);
 const editing = computed(() => route.meta.mode === "edit");
@@ -92,6 +93,46 @@ function normalizeFormValue(field, value) {
   return value;
 }
 
+function fillFormFromItem(item) {
+  resource.value.fields.forEach((field) => {
+    if (Object.prototype.hasOwnProperty.call(item, field.key)) {
+      form[field.key] = normalizeFormValue(field, item[field.key]);
+    } else if (Object.prototype.hasOwnProperty.call(item.authentication_info || {}, field.key)) {
+      form[field.key] = normalizeFormValue(field, item.authentication_info[field.key]);
+    }
+  });
+}
+
+async function loadPlatformForm() {
+  const requests = [api.get(resources.servers.endpoint)];
+  if (editing.value) {
+    if (typeof itemId.value !== "string" || !itemId.value.trim()) {
+      throw new Error(t("The ID of the item to edit is missing."));
+    }
+    requests.push(
+      fetchItem(resource.value, itemId.value),
+      api.get(`/platforms/${encodeURIComponent(itemId.value)}/loginServers`)
+    );
+  }
+
+  const [serversResponse, item, linkedServersResponse] = await Promise.all(requests);
+  const servers = Array.isArray(serversResponse.data) ? serversResponse.data : [];
+  serverOptions.value = servers
+    .filter((server) => server?.id)
+    .map((server) => ({ value: String(server.id), label: String(server.name || server.id) }));
+  const localServer = servers.find((server) => server?.type === "INTERNAL_SERVER" || server?.authentication_method === "local");
+
+  if (editing.value) {
+    fillFormFromItem(item);
+    const linkedServers = Array.isArray(linkedServersResponse.data) ? linkedServersResponse.data : [];
+    form.loginServerIds = linkedServers.filter((server) => server?.id).map((server) => String(server.id));
+    if (!form.loginServerIds.length && localServer?.id) form.loginServerIds = [String(localServer.id)];
+    return;
+  }
+
+  form.loginServerIds = localServer?.id ? [String(localServer.id)] : [];
+}
+
 function normalizedPayload() {
   // API detail responses contain generated and operational properties (id,
   // tokens, status, timestamps…). Only declared form fields may be written.
@@ -149,6 +190,18 @@ async function submit() {
 
 onMounted(async () => {
   resource.value.fields.forEach((field) => { form[field.key] = field.type === "profileAssignments" || field.multiple ? [] : field.type === "select" ? field.defaultValue ?? field.options?.[0] ?? "" : ""; });
+  if (props.resourceKey === "platforms") {
+    loading.value = true;
+    try {
+      await loadPlatformForm();
+    } catch (error) {
+      loadError.value = getErrorMessage(error);
+      notify(loadError.value);
+    } finally {
+      loading.value = false;
+    }
+    return;
+  }
   if (!editing.value) return;
   if (typeof itemId.value !== "string" || !itemId.value.trim()) {
     loadError.value = t("The ID of the item to edit is missing.");
@@ -157,13 +210,7 @@ onMounted(async () => {
   loading.value = true;
   try {
     const item = await fetchItem(resource.value, itemId.value);
-    resource.value.fields.forEach((field) => {
-      if (Object.prototype.hasOwnProperty.call(item, field.key)) {
-        form[field.key] = normalizeFormValue(field, item[field.key]);
-      } else if (Object.prototype.hasOwnProperty.call(item.authentication_info || {}, field.key)) {
-        form[field.key] = normalizeFormValue(field, item.authentication_info[field.key]);
-      }
-    });
+    fillFormFromItem(item);
   } catch (error) {
     loadError.value = getErrorMessage(error);
     notify(loadError.value);
@@ -185,11 +232,11 @@ onMounted(async () => {
             <ProfileAssignments v-model="form[field.key]" class="wide" :profile-type="field.profileType" :editing="editing" />
             <p v-if="assignmentError" class="inline-alert wide" role="alert">{{ assignmentError }}</p>
           </template>
-          <div v-else-if="field.multiple" class="form-field">
+          <div v-else-if="field.multiple" class="form-field" :class="{ wide: field.wide }">
             <span>{{ t(field.label) }} <em v-if="field.required">*</em></span>
-            <MultiSelectDropdown v-model="form[field.key]" :options="field.options" :label="field.label" :aria-invalid="Boolean(validationErrors[field.key])" @update:model-value="clearFieldError(field.key)" />
+            <MultiSelectDropdown v-model="form[field.key]" :options="field.key === 'loginServerIds' ? serverOptions : field.options" :label="field.label" :aria-invalid="Boolean(validationErrors[field.key])" @update:model-value="clearFieldError(field.key)" />
             <small v-if="validationErrors[field.key]" class="field-error" role="alert">{{ validationErrors[field.key] }}</small>
-            <small class="field-help">{{ t("Select one or more types.") }}</small>
+            <small class="field-help">{{ t(field.help || "Select one or more types.") }}</small>
           </div>
           <label v-else class="form-field" :class="{ wide: field.wide }">
             <span>{{ t(field.label) }} <em v-if="field.required">*</em></span>

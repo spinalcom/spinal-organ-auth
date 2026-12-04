@@ -183,6 +183,7 @@ tbody tr:hover { background: rgba(255,255,255,.55); }
 .platform-profiles h3 { margin: 2px 0 0; font-size: 16px; }
 .platform-profiles > header > span { color: var(--muted); font-size: 12px; }
 .profile-list-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.platform-relation-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .platform-detail-view .profile-list-grid { min-height: 0; flex: 1; }
 .platform-detail-view .profile-list-card { height: auto; }
 .profile-list-card { height: 190px; min-height: 190px; overflow: hidden; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 8px; background: rgba(255,255,255,.45); }

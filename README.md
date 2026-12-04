@@ -100,7 +100,8 @@ AUTH_COOKIE_SAME_SITE="lax"
   stable; changing it invalidates every active token.
 - `SESSION_SECRET`: separate random value of at least 32 bytes used by Express
   sessions. Do not reuse `TOKEN_SECRET`.
-- `AUTH_ADMIN_PASSWORD`: initial administrator password. It must follow the
+- `AUTH_ADMIN_PASSWORD`: password used when the `authAdmin` account is first
+  created and kept in sync when its password changes. It must follow the
   password policy (12 characters, uppercase, lowercase, number and symbol).
 - `REGISTER_KEY`: random secret shared during platform registration.
 - `TOKEN_BOS_ADMIN`: optional BOS administrator token; leave it empty when the
@@ -135,6 +136,11 @@ remain compatible and are migrated to a hash after their next successful
 authentication. An administrator can generate a new temporary user password
 with `POST /users/{userId}/resetPassword`; the old password is invalidated and
 the user is marked as requiring a password change.
+
+To rotate the `authAdmin` password, run `npm run update:auth-admin-password`
+from the `api` directory. Confirm the operation when prompted; the generated
+password is displayed once after the graph confirms the update. Save it
+securely before closing the terminal.
 
 ### Cookie deployment scenarios
 
