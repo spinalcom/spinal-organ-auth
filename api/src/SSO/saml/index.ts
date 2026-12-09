@@ -1,4 +1,5 @@
 import { AuthenticateCallback, AuthenticateOptions, Authenticator, DoneCallback } from "passport";
+import type * as passport from "passport";
 import * as express from "express";
 import { Strategy as SamlStrategy, MultiSamlStrategy, Profile } from "@node-saml/passport-saml";
 import { ISAMLAuthenticationInfo } from "../../routes/platform/platform.model";
@@ -33,12 +34,12 @@ class SpinalPassportSaml extends Authenticator {
 				this._verifyWithRequest.bind(this),
 				// passport-saml 3 used the same callback for SAML logout requests
 				this._verifyWithRequest.bind(this),
-			),
+			) as unknown as passport.Strategy, // @node-saml/passport-saml types use @types/express 4
 		);
 	}
 
 	public auth(strategy: SamlStrategy | string | string[], options: AuthenticateOptions, callback?: AuthenticateCallback) {
-		return this.authenticate(strategy, options, callback);
+		return this.authenticate(strategy as string | string[] | passport.Strategy, options, callback);
 	}
 
 	private async _getSamlOptions(req: express.Request, done: DoneCallback) {

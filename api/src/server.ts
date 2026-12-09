@@ -69,8 +69,13 @@ function Server(): express.Express {
 	const allowedOrigins = getCorsAllowedOrigins();
 	app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : "*", credentials: true }));
 	app.disable("x-powered-by");
+	app.set("query parser", "extended"); // Express 4 default (qs)
 	app.use(express.json());
 	app.use(express.urlencoded({ extended: true }));
+	app.use((req, res, next) => {
+		if (req.body === undefined) req.body = {}; // Express 4 body parsers always set it
+		next();
+	});
 	app.use("/platforms", (req, res, next) => {
 		if (req.method !== "POST" || req.path !== "/" || !req.body || Array.isArray(req.body) || typeof req.body.url !== "string") return next();
 		try {
@@ -124,7 +129,7 @@ function Server(): express.Express {
 	initSwagger(app);
 
 	// client Page
-	app.get("/*", (req, res) => res.sendFile(path.resolve(vueClientPath, "index.html")));
+	app.get("/{*splat}", (req, res) => res.sendFile(path.resolve(vueClientPath, "index.html")));
 
 	app.use(errorHandler);
 
@@ -142,6 +147,11 @@ function Server(): express.Express {
 export default Server;
 
 function errorHandler(err: unknown, req: express.Request, res: express.Response, next: express.NextFunction): express.Response | void {
+	if (res.headersSent) {
+		// Express 5 also forwards errors of async handlers here, possibly after the response was sent
+		console.error(err);
+		return;
+	}
 	if (err instanceof ValidateError || err instanceof AuthError || err instanceof OperationError || err instanceof Error) {
 		const status = getErrorStatus(err);
 		return res.status(status).json(buildApiErrorResponse(err, status));

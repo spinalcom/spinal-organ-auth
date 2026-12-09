@@ -174,7 +174,7 @@ async function verifySelfScopeOwnership(request: express.Request, scopes: string
 	if (request.params?.userName || request.params?.username) {
 		if (!tokenUserId) throw new AuthError(HttpStatusCode.FORBIDDEN, "Self scope violation: missing user identity");
 
-		const requestedUserId = await getUserIdFromUserName(request.params.userName || request.params.username);
+		const requestedUserId = await getUserIdFromUserName((request.params.userName || request.params.username) as string);
 		if (!requestedUserId || requestedUserId !== tokenUserId) {
 			throw new AuthError(HttpStatusCode.FORBIDDEN, "Self scope violation: userName mismatch");
 		}
