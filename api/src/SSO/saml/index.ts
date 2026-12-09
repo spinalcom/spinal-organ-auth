@@ -1,7 +1,6 @@
 import { AuthenticateCallback, AuthenticateOptions, Authenticator, DoneCallback } from "passport";
 import * as express from "express";
-import { Strategy as SamlStrategy, MultiSamlStrategy } from "passport-saml";
-import { Profile } from "passport-saml";
+import { Strategy as SamlStrategy, MultiSamlStrategy, Profile } from "@node-saml/passport-saml";
 import { ISAMLAuthenticationInfo } from "../../routes/platform/platform.model";
 import loginService from "../../routes/loginServer/loginServerService";
 import { PlatformService } from "../../routes/platform/platformServices";
@@ -32,6 +31,8 @@ class SpinalPassportSaml extends Authenticator {
 					getSamlOptions: this._getSamlOptions.bind(this),
 				},
 				this._verifyWithRequest.bind(this),
+				// passport-saml 3 used the same callback for SAML logout requests
+				this._verifyWithRequest.bind(this),
 			),
 		);
 	}
@@ -60,9 +61,14 @@ class SpinalPassportSaml extends Authenticator {
 			entryPoint: serverInfo.entryPoint,
 			issuer: serverInfo.issuer,
 			callbackUrl: serverInfo.callbackUrl,
-			cert: serverInfo.cert,
+			idpCert: serverInfo.cert,
 			forceAuthn: true,
 			disableRequestedAuthnContext: true,
+			// keep the passport-saml 3 checks: a valid IdP signature on the response OR on the assertion,
+			// no audience check (@node-saml 5 would require both signatures and audience = issuer)
+			wantAssertionsSigned: false,
+			wantAuthnResponseSigned: false,
+			audience: false as const,
 		};
 
 		const serverEntityId = serverInfo.serverEntityId;
