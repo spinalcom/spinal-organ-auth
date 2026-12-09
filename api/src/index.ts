@@ -28,7 +28,7 @@ import Server from "./server";
 import SpinalMiddleware from "./spinalMiddleware";
 import { createOrGetRegisterKey, initAllServices } from "./utilities/initialisation";
 
-import * as cron from "node-cron";
+import cron = require("node-cron");
 
 async function main() {
 	const graph = await SpinalMiddleware.getInstance().getGraph();

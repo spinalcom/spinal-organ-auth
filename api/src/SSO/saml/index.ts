@@ -4,7 +4,7 @@ import { Strategy as SamlStrategy, MultiSamlStrategy, Profile } from "@node-saml
 import { ISAMLAuthenticationInfo } from "../../routes/platform/platform.model";
 import loginService from "../../routes/loginServer/loginServerService";
 import { PlatformService } from "../../routes/platform/platformServices";
-import * as xml2js from "xml2js";
+import xml2js = require("xml2js");
 
 class SpinalPassportSaml extends Authenticator {
 	private static _instance: SpinalPassportSaml;

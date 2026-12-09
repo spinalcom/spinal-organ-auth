@@ -1,6 +1,8 @@
 import * as express from "express";
 import * as path from "path";
-import * as swaggerUi from "swagger-ui-express";
+import swaggerUi = require("swagger-ui-express");
+// loaded with require() as with the former "module": "commonjs" emit (a dynamic import() of JSON is ESM in node20 mode)
+import swaggerDocument = require("./swagger/swagger.json");
 
 const swaggerOption = {
 	swaggerOptions: {
@@ -36,6 +38,6 @@ export function initSwagger(app: express.Express) {
 	// });
 
 	app.use("/docs", swaggerUi.serve, async (req: express.Request, res: express.Response, next: express.NextFunction) => {
-		return swaggerUi.setup(await import("./swagger/swagger.json"), swaggerOption)(req, res, next);
+		return swaggerUi.setup(swaggerDocument, swaggerOption)(req, res, next);
 	});
 }

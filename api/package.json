@@ -3,6 +3,9 @@
 	"version": "2.7.4",
 	"description": "",
 	"main": "dist/index.js",
+	"engines": {
+		"node": ">=24"
+	},
 	"directories": {
 		"test": "test"
 	},
@@ -31,12 +34,12 @@
 		"@types/express": "^4.17.25",
 		"@types/jsonwebtoken": "^9.0.10",
 		"@types/mocha": "^10.0.10",
-		"@types/node": "^16.18.126",
+		"@types/node": "^24.19.4",
 		"@types/swagger-ui-express": "^4.1.8",
 		"mocha": "^12.0.3",
 		"rimraf": "^6.1.4",
 		"ts-node": "^10.9.2",
-		"typescript": "^5.4.2"
+		"typescript": "^6.0.3"
 	},
 	"dependencies": {
 		"@node-oauth/oauth2-server": "^5.3.1",

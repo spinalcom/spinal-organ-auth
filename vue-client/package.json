@@ -3,6 +3,9 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
@@ -10,14 +13,13 @@
     "clean": "rimraf dist node_modules"
   },
   "dependencies": {
-    "axios": "^1.7.9",
-    "vue": "^3.5.13",
-    "vue-router": "^4.5.0"
+    "axios": "^1.22.0",
+    "vue": "^3.5.47",
+    "vue-router": "^4.6.5"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^5.2.1",
-    "rimraf": "^6.0.1",
-    "playwright-core": "^1.65.2",
-    "vite": "^6.0.5"
+    "@vitejs/plugin-vue": "^5.2.4",
+    "rimraf": "^6.1.4",
+    "vite": "^6.4.6"
   }
 }

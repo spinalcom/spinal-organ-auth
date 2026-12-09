@@ -21,12 +21,12 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
-import * as express from "express";
-import * as fileUpload from "express-fileupload";
-import * as cors from "cors";
-import * as morgan from "morgan";
-import * as passport from "passport";
-import * as session from "express-session";
+import express = require("express");
+import fileUpload = require("express-fileupload");
+import cors = require("cors");
+import morgan = require("morgan");
+import passport = require("passport");
+import session = require("express-session");
 import * as https from "https";
 import * as fs from "fs";
 import * as path from "path";
