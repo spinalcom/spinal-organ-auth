@@ -23,7 +23,6 @@
  */
 
 import { CONNECTION_METHODS } from "../../constant";
-import { ILog } from "../logs/log.model";
 
 export interface ISAMLAuthenticationInfo {
 	issuer: string;
@@ -69,18 +68,14 @@ export interface IPlatform {
 	statusPlatform: statusPlatform;
 	lastSyncTime?: number | null;
 	url: string;
-	updateUrl?: string;
-	vueClientUrl?: string;
 	address?: string;
 	TokenBosAdmin?: string;
 	TokenAdminBos?: string;
 	idPlatformOfAdmin?: string;
 	clientId: string;
+	clientSecret?: string;
 	redirectUrl: string;
 	grant_types: string | string[];
-	userProfiles?: number;
-	appProfiles?: number;
-	loginServers?: number;
 	profileClassifyByPriority?: string[];
 	// authentication_method: CONNECTION_METHODS;
 	// authentication_info?: ISAMLAuthenticationInfo | IOAuthAuthenticationInfo | ILocalAuthenticationInfo;
@@ -88,24 +83,14 @@ export interface IPlatform {
 
 export interface IPlatformCreateRequest {
 	name: string;
-	redirectUrl?: string;
-	url: string;
-	vueClientUrl?: string;
-	updateUrl?: string;
+	redirectUrl: string;
+	url?: string;
 	address?: string;
-	grant_types: string | string[];
+	clientId: string;
+	clientSecret?: string;
+	grant_types?: string | string[];
 	profileClassifyByPriority?: string[];
 	loginServerIds?: string[];
-}
-
-export interface IPlatformCreationResult extends IPlatform {
-	/** Returned only once by POST /platforms. */
-	clientSecret: string;
-}
-
-export interface IPlatformSecretRotationResult {
-	clientId: string;
-	clientSecret: string;
 }
 
 export interface IplateformUpdate {
@@ -115,8 +100,6 @@ export interface IplateformUpdate {
 	idPlatformOfAdmin?: string;
 	TokenAdminBos?: string;
 	URLBos?: string;
-	vueClientUrl?: string;
-	updateUrl?: string;
 }
 interface IJsonData {
 	userProfileList: IUserProfileListItem[];
@@ -146,8 +129,6 @@ interface IUserProfileListItem {
 export interface IPlatformUpdateParams {
 	name?: string;
 	redirectUrl?: string;
-	updateUrl?: string;
-	vueClientUrl?: string;
 	url?: string;
 	address?: string;
 	loginServerIds?: string[];
@@ -180,4 +161,14 @@ export enum statusPlatform {
 	// "not registered" = "not registered",
 }
 
-export interface IPlatformLogs extends ILog {}
+export interface IPlatformLogs {
+	id: string;
+	name: string;
+	type: string;
+	date: string;
+	message: string;
+	actor: {
+		actorId: string;
+		actorName: string;
+	};
+}

@@ -35,7 +35,6 @@ import { ApplicationService } from "../authApplication/applicationService";
 import { UserService } from "../authUser/userService";
 import { ITokenActor } from "./token.model";
 import { PlatformService } from "../platform/platformServices";
-import { assertPlatformProfile } from "../../security/platformProfileAccess";
 const jwt = require("jsonwebtoken");
 
 export class TokensService {
@@ -110,7 +109,6 @@ export class TokensService {
 		tokenNode.info.add_attr({
 			token,
 			authType: CONNECTION_METHODS.saml,
-			actor: "user",
 			createdToken: decodedToken.iat,
 			expieredToken: decodedToken.exp,
 			userId: tokenData.userId,
@@ -135,7 +133,6 @@ export class TokensService {
 		tokenNode.info.add_attr({
 			token: token.accessToken,
 			authType: CONNECTION_METHODS.oauth2,
-			actor,
 			createdToken: new Date().getTime(),
 			expieredToken: token.accessTokenExpiresAt.getTime(),
 			...(actor === "application" && { applicationId: user.id }),
@@ -242,22 +239,14 @@ export class TokensService {
 			if (!tokenIsAlreadyInGraph) throw new OperationError("INVALID_TOKEN", HttpStatusCode.UNAUTHORIZED);
 		}
 
-		const storedActor = tokenIsAlreadyInGraph?.info?.actor?.get?.();
-		const storedUserId = tokenIsAlreadyInGraph?.info?.userId?.get?.();
-		const storedApplicationId = tokenIsAlreadyInGraph?.info?.applicationId?.get?.();
-		const inferredActor = storedUserId && !storedApplicationId ? "user" : storedApplicationId && !storedUserId ? "application" : undefined;
-		const resolvedActor = actor || (decoded as any).actor || storedActor || inferredActor || "code";
+		const resolvedActor = actor || (decoded as any).actor || "code";
 		const { iat, exp, ...copyWithoutIatAndExp } = decoded as any;
-		const profile = await this._getProfileByActor(tokenParam, resolvedActor, platformId, decoded);
-		if (resolvedActor === "user" || resolvedActor === "application" || resolvedActor === "app") {
-			assertPlatformProfile(platformId, profile);
-		}
 
 		const copy = Object.assign(copyWithoutIatAndExp, {
 			createdToken: iat,
 			expieredToken: exp,
 			token: tokenParam,
-			profile,
+			profile: await this._getProfileByActor(tokenParam, resolvedActor, platformId, decoded),
 		});
 
 		return copy;
@@ -289,7 +278,7 @@ export class TokensService {
 	public async getUserProfileByToken(Token: string, platformId?: string, decoded?: any) {
 		try {
 			decoded = decoded || this.decodeToken(Token);
-			if (decoded?.profile && (!platformId || decoded.platformId === platformId)) return decoded.profile;
+			if (decoded && decoded.profile) return decoded.profile;
 
 			const token = await this.getTokenNode(Token);
 			const userId = token?.info?.userId?.get();
@@ -320,7 +309,7 @@ export class TokensService {
 	public async getAppProfileByToken(token: string, platformId?: string, decoded?: any) {
 		try {
 			decoded = decoded || this.decodeToken(token);
-			if (decoded?.profile && (!platformId || decoded.platformId === platformId)) return decoded.profile;
+			if (decoded && decoded.profile) return decoded.profile;
 
 			const tokenNode = await this.getTokenNode(token);
 			if (!tokenNode || !tokenNode.info?.platformList) return;

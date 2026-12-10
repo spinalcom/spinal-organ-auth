@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <title>Connexion</title>
+    <title>Login </title>
 
     <!-- online -->
 
@@ -32,10 +32,19 @@
 
 <body>
     <div class="container" id="app">
-        <div id="authorization-config" data-servers="<%= servers || '[]' %>" hidden></div>
+        <!-- <form id="form" method="post">
+
+
+
+            <input type="text" id="username" class="input">
+            <input type="password" id="password" class="input">
+            <button type="submit">Se connecter</button>
+        </form> -->
+
         <div class="loading">
+            <!-- <v-progress-circular :size="70" :width="7" color="purple" indeterminate></v-progress-circular> -->
             <div class="spinner" aria-hidden="true"></div>
-            <div class="sr-only" role="status">Chargement…</div>
+            <div class="sr-only">Chargement…</div>
         </div>
 
         <v-container class="loginAppContainer notLoading" fluid>
@@ -47,54 +56,57 @@
                         </div>
                     </div>
 
-                    <div class="description_text">Connectez-vous pour accéder aux données de vos bâtiments.</div>
+                    <div class="description_text">Consultez toutes les données de vos bâtiments connectés.</div>
                 </v-card-title>
 
                 <v-card-text class="loginCardContent">
 
-                    <v-alert v-show="!hide && showError" dense outlined class="alertDiv" role="alert">
+                    <v-alert v-show="!hide && showError" dense outlined class="alertDiv">
                         {{ errorMessage }}
                     </v-alert>
 
                     <div class="externalLogin" v-if="externalServers.length > 0">
                         <form v-for="(server,index) in externalServers" :key="index" method="post"
-                            :action="`/login/${encodeURIComponent(platformId)}/${encodeURIComponent(server.id)}`"
-                            @submit="submitting = true">
-                            <v-btn class="ma-2 connectionBtn" outlined rounded block type="submit" :disabled="submitting">
-                                Se connecter avec {{ server.name }}
+                            :action="`/login/${platformId}/${server.id}`">
+                            <v-btn class="ma-2 connectionBtn" outlined rounded block type="submit">
+                                <!-- @click="connectWithExternalServer(server)" -->
+                                Login with {{server.name}}
                             </v-btn>
                         </form>
                     </div>
 
                     <div class="divider" v-if="localServers.length > 0 && externalServers.length > 0">
-                        <v-divider />
-                        <span class="dividerText">ou avec un compte local</span>
-                        <v-divider />
+                        <v-row>
+                            <v-col cols="4" class="text-center dividerBar">
+                                <v-divider />
+                            </v-col>
+
+                            <v-col cols="4" class="text-center class dividerText"> or connect with </v-col>
+
+                            <v-col cols="4" class="text-center dividerBar">
+                                <v-divider />
+                            </v-col>
+                        </v-row>
                     </div>
 
 
 
                     <form class="localLogin" v-if="localServers.length > 0" method="post"
-                        :action="`/login/${encodeURIComponent(platformId)}/${encodeURIComponent(localServers[0].id)}`"
-                        @submit="submitting = true">
+                        :action="`/login/${platformId}/${localServers[0].id}`">
 
-                        <v-text-field outlined autocomplete="username" dense label="Identifiant" name="userName"
+                        <v-text-field outlined height="35" autocomplete="username" dense label="Login" name="userName"
                             v-model="credential.userName" required></v-text-field>
 
-                        <v-text-field outlined name="password" v-model="credential.password" dense
-                            label="Mot de passe" autocomplete="current-password" required :append-icon="showPassword ? 'mdi-eye' : 'mdi-eye-off'"
+                        <v-text-field outlined name="password" v-model="credential.password" height="35" dense
+                            label="Password" required :append-icon="showPassword ? 'mdi-eye' : 'mdi-eye-off'"
                             :type="showPassword ? 'text' : 'password'" class="input-group--focused"
                             @click:append="showPassword = !showPassword"></v-text-field>
 
-                        <div class="loginCardAction">
-                            <v-btn dark type="submit" :loading="submitting">Connexion</v-btn>
+                        <div class="loginCardAction" @click="connectWithLocalServer">
+                            <v-btn dark type="submit"> Connexion </v-btn>
                         </div>
                     </form>
 
-                    <v-alert v-if="!initializationError && localServers.length === 0 && externalServers.length === 0" dense outlined
-                        class="alertDiv" role="status">
-                        Aucun serveur d’authentification n’est configuré pour cette plateforme.
-                    </v-alert>
 
                 </v-card-text>
 
@@ -104,9 +116,31 @@
 
     </div>
 
+    <!-- online -->
+    <!-- 
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.x/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vuetify@2.x/dist/vuetify.js"></script>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script> -->
+    <!-- end of online -->
+
+    <script>
+        window.onload = function() {
+            document.querySelector('.loading').style.display = 'none';
+            document.querySelector('.loginAppContainer').classList.remove('notLoading');
+        }
+    </script>
+
+    <!-- offline -->
+    <script src="/auth_static/js/jquery.js"></script>
     <script src="/auth_static/js/vue2.js"></script>
     <script src="/auth_static/js/vuetify2.js"></script>
+    <!-- end of offline -->
+
+    <script>
+        var servers = '<%- servers %>'
+    </script>
     <script src="/auth_static/js/vueComponent.js"></script>
+    <!-- <script src="/auth_static/js/script.js"></script> -->
 </body>
 
 </html>

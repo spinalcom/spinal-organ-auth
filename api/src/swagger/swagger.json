@@ -6,7 +6,7 @@
 		"requestBodies": {},
 		"responses": {},
 		"schemas": {
-			"IApplicationCreationResult": {
+			"IApplication": {
 				"properties": {
 					"id": {
 						"anyOf": [
@@ -29,6 +29,9 @@
 						"type": "string"
 					},
 					"clientId": {
+						"type": "string"
+					},
+					"clientSecret": {
 						"type": "string"
 					},
 					"platformList": {
@@ -69,10 +72,6 @@
 							"type": "string"
 						},
 						"type": "array"
-					},
-					"clientSecret": {
-						"type": "string",
-						"description": "Returned only once by POST /applications."
 					}
 				},
 				"required": [
@@ -89,6 +88,12 @@
 			"IApplicationCreationParams": {
 				"properties": {
 					"name": {
+						"type": "string"
+					},
+					"clientId": {
+						"type": "string"
+					},
+					"clientSecret": {
 						"type": "string"
 					},
 					"appType": {
@@ -138,82 +143,9 @@
 					}
 				},
 				"required": [
-					"name"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"IApplication": {
-				"properties": {
-					"id": {
-						"anyOf": [
-							{
-								"type": "string"
-							},
-							{
-								"type": "number",
-								"format": "double"
-							}
-						]
-					},
-					"type": {
-						"type": "string"
-					},
-					"name": {
-						"type": "string"
-					},
-					"appType": {
-						"type": "string"
-					},
-					"clientId": {
-						"type": "string"
-					},
-					"platformList": {
-						"items": {
-							"properties": {
-								"appProfile": {
-									"properties": {
-										"appProfileId": {
-											"type": "string"
-										},
-										"name": {
-											"type": "string"
-										}
-									},
-									"required": [
-										"appProfileId",
-										"name"
-									],
-									"type": "object"
-								},
-								"platformName": {
-									"type": "string"
-								},
-								"platformId": {
-									"type": "string"
-								}
-							},
-							"required": [
-								"appProfile",
-								"platformId"
-							],
-							"type": "object"
-						},
-						"type": "array"
-					},
-					"grant_types": {
-						"items": {
-							"type": "string"
-						},
-						"type": "array"
-					}
-				},
-				"required": [
-					"id",
-					"type",
 					"name",
-					"appType",
-					"clientId"
+					"clientId",
+					"clientSecret"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -221,6 +153,12 @@
 			"IApplicationUpdateParams": {
 				"properties": {
 					"name": {
+						"type": "string"
+					},
+					"clientId": {
+						"type": "string"
+					},
+					"clientSecret": {
 						"type": "string"
 					},
 					"appType": {
@@ -273,22 +211,6 @@
 						"type": "array"
 					}
 				},
-				"type": "object",
-				"additionalProperties": false
-			},
-			"IApplicationSecretRotationResult": {
-				"properties": {
-					"clientId": {
-						"type": "string"
-					},
-					"clientSecret": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"clientId",
-					"clientSecret"
-				],
 				"type": "object",
 				"additionalProperties": false
 			},
@@ -426,47 +348,20 @@
 					"id": {
 						"type": "string"
 					},
-					"type": {
-						"type": "string"
-					},
 					"name": {
 						"type": "string"
 					},
+					"type": {
+						"type": "string"
+					},
 					"date": {
-						"type": "number",
-						"format": "double"
-					},
-					"category": {
 						"type": "string"
-					},
-					"event": {
-						"type": "string"
-					},
-					"action": {
-						"type": "string"
-					},
-					"outcome": {
-						"type": "string",
-						"enum": [
-							"success",
-							"failure",
-							"completed"
-						]
 					},
 					"message": {
 						"type": "string"
 					},
-					"changes": {
-						"items": {
-							"type": "string"
-						},
-						"type": "array"
-					},
 					"actor": {
 						"properties": {
-							"actorType": {
-								"type": "string"
-							},
 							"actorName": {
 								"type": "string"
 							},
@@ -475,93 +370,19 @@
 							}
 						},
 						"required": [
-							"actorType",
 							"actorName",
 							"actorId"
-						],
-						"type": "object"
-					},
-					"subject": {
-						"properties": {
-							"subjectType": {
-								"type": "string"
-							},
-							"subjectName": {
-								"type": "string"
-							},
-							"subjectId": {
-								"type": "string"
-							}
-						},
-						"required": [
-							"subjectType",
-							"subjectName",
-							"subjectId"
-						],
-						"type": "object"
-					},
-					"parentsInfo": {
-						"properties": {
-							"Gparent": {
-								"properties": {
-									"name": {
-										"type": "string"
-									},
-									"type": {
-										"type": "string"
-									},
-									"id": {
-										"type": "string"
-									}
-								},
-								"required": [
-									"name",
-									"type",
-									"id"
-								],
-								"type": "object"
-							},
-							"parent": {
-								"properties": {
-									"name": {
-										"type": "string"
-									},
-									"type": {
-										"type": "string"
-									},
-									"id": {
-										"type": "string"
-									}
-								},
-								"required": [
-									"name",
-									"type",
-									"id"
-								],
-								"type": "object"
-							}
-						},
-						"required": [
-							"Gparent",
-							"parent"
 						],
 						"type": "object"
 					}
 				},
 				"required": [
 					"id",
-					"type",
 					"name",
+					"type",
 					"date",
-					"category",
-					"event",
-					"action",
-					"outcome",
 					"message",
-					"changes",
-					"actor",
-					"subject",
-					"parentsInfo"
+					"actor"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -610,98 +431,6 @@
 				"type": "object",
 				"additionalProperties": false
 			},
-			"IUserCreationResult": {
-				"properties": {
-					"id": {
-						"anyOf": [
-							{
-								"type": "string"
-							},
-							{
-								"type": "number",
-								"format": "double"
-							}
-						]
-					},
-					"type": {
-						"type": "string"
-					},
-					"name": {
-						"type": "string"
-					},
-					"userName": {
-						"type": "string"
-					},
-					"email": {
-						"type": "string"
-					},
-					"telephone": {
-						"type": "string"
-					},
-					"info": {
-						"type": "string"
-					},
-					"mustChangePassword": {
-						"type": "boolean"
-					},
-					"userType": {
-						"$ref": "#/components/schemas/IUserType"
-					},
-					"grant_types": {
-						"items": {
-							"type": "string"
-						},
-						"type": "array"
-					},
-					"platformList": {
-						"items": {
-							"$ref": "#/components/schemas/IPlatformList"
-						},
-						"type": "array"
-					},
-					"initialPassword": {
-						"type": "string",
-						"description": "Returned only by POST /users. It is never persisted in clear text."
-					}
-				},
-				"required": [
-					"id",
-					"userType",
-					"initialPassword"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"IUserCreationParams": {
-				"properties": {
-					"userName": {
-						"type": "string"
-					},
-					"email": {
-						"type": "string"
-					},
-					"telephone": {
-						"type": "string"
-					},
-					"info": {
-						"type": "string"
-					},
-					"userType": {
-						"$ref": "#/components/schemas/IUserType"
-					},
-					"platformList": {
-						"items": {
-							"$ref": "#/components/schemas/IPlatformList"
-						},
-						"type": "array"
-					}
-				},
-				"required": [
-					"userName"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
 			"IUser": {
 				"properties": {
 					"id": {
@@ -722,6 +451,9 @@
 						"type": "string"
 					},
 					"userName": {
+						"type": "string"
+					},
+					"password": {
 						"type": "string"
 					},
 					"email": {
@@ -759,9 +491,12 @@
 				"type": "object",
 				"additionalProperties": false
 			},
-			"IUserUpdateParams": {
+			"IUserCreationParams": {
 				"properties": {
 					"userName": {
+						"type": "string"
+					},
+					"password": {
 						"type": "string"
 					},
 					"email": {
@@ -778,6 +513,49 @@
 					},
 					"userType": {
 						"$ref": "#/components/schemas/IUserType"
+					},
+					"platformList": {
+						"items": {
+							"$ref": "#/components/schemas/IPlatformList"
+						},
+						"type": "array"
+					}
+				},
+				"required": [
+					"userName",
+					"password"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"IUserUpdateParams": {
+				"properties": {
+					"userName": {
+						"type": "string"
+					},
+					"password": {
+						"type": "string"
+					},
+					"email": {
+						"type": "string"
+					},
+					"telephone": {
+						"type": "string"
+					},
+					"info": {
+						"type": "string"
+					},
+					"mustChangePassword": {
+						"type": "boolean"
+					},
+					"userType": {
+						"$ref": "#/components/schemas/IUserType"
+					},
+					"grant_types": {
+						"items": {
+							"type": "string"
+						},
+						"type": "array"
 					},
 					"platformList": {
 						"items": {
@@ -803,23 +581,6 @@
 				},
 				"required": [
 					"newPassword"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"IUserPasswordResetResult": {
-				"properties": {
-					"userName": {
-						"type": "string"
-					},
-					"temporaryPassword": {
-						"type": "string",
-						"description": "Returned only once by POST /users/{userId}/resetPassword."
-					}
-				},
-				"required": [
-					"userName",
-					"temporaryPassword"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -918,47 +679,6 @@
 					}
 				]
 			},
-			"IUserSession": {
-				"properties": {
-					"name": {
-						"type": "string"
-					},
-					"type": {
-						"type": "string"
-					},
-					"createdToken": {
-						"type": "number",
-						"format": "double"
-					},
-					"expieredToken": {
-						"type": "number",
-						"format": "double"
-					},
-					"userId": {
-						"type": "string"
-					},
-					"userType": {
-						"type": "string"
-					},
-					"userProfile": {
-						"type": "string"
-					},
-					"serverId": {
-						"type": "string"
-					},
-					"platformList": {
-						"items": {
-							"$ref": "#/components/schemas/IUserPlatformProfile"
-						},
-						"type": "array"
-					}
-				},
-				"required": [
-					"name"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
 			"IUserLoginParams": {
 				"properties": {
 					"userName": {
@@ -980,47 +700,20 @@
 					"id": {
 						"type": "string"
 					},
-					"type": {
-						"type": "string"
-					},
 					"name": {
 						"type": "string"
 					},
+					"type": {
+						"type": "string"
+					},
 					"date": {
-						"type": "number",
-						"format": "double"
-					},
-					"category": {
 						"type": "string"
-					},
-					"event": {
-						"type": "string"
-					},
-					"action": {
-						"type": "string"
-					},
-					"outcome": {
-						"type": "string",
-						"enum": [
-							"success",
-							"failure",
-							"completed"
-						]
 					},
 					"message": {
 						"type": "string"
 					},
-					"changes": {
-						"items": {
-							"type": "string"
-						},
-						"type": "array"
-					},
 					"actor": {
 						"properties": {
-							"actorType": {
-								"type": "string"
-							},
 							"actorName": {
 								"type": "string"
 							},
@@ -1029,93 +722,19 @@
 							}
 						},
 						"required": [
-							"actorType",
 							"actorName",
 							"actorId"
-						],
-						"type": "object"
-					},
-					"subject": {
-						"properties": {
-							"subjectType": {
-								"type": "string"
-							},
-							"subjectName": {
-								"type": "string"
-							},
-							"subjectId": {
-								"type": "string"
-							}
-						},
-						"required": [
-							"subjectType",
-							"subjectName",
-							"subjectId"
-						],
-						"type": "object"
-					},
-					"parentsInfo": {
-						"properties": {
-							"Gparent": {
-								"properties": {
-									"name": {
-										"type": "string"
-									},
-									"type": {
-										"type": "string"
-									},
-									"id": {
-										"type": "string"
-									}
-								},
-								"required": [
-									"name",
-									"type",
-									"id"
-								],
-								"type": "object"
-							},
-							"parent": {
-								"properties": {
-									"name": {
-										"type": "string"
-									},
-									"type": {
-										"type": "string"
-									},
-									"id": {
-										"type": "string"
-									}
-								},
-								"required": [
-									"name",
-									"type",
-									"id"
-								],
-								"type": "object"
-							}
-						},
-						"required": [
-							"Gparent",
-							"parent"
 						],
 						"type": "object"
 					}
 				},
 				"required": [
 					"id",
-					"type",
 					"name",
+					"type",
 					"date",
-					"category",
-					"event",
-					"action",
-					"outcome",
 					"message",
-					"changes",
-					"actor",
-					"subject",
-					"parentsInfo"
+					"actor"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -1481,108 +1100,6 @@
 				"type": "object",
 				"additionalProperties": false
 			},
-			"statusPlatform": {
-				"enum": [
-					"connected",
-					"not connected"
-				],
-				"type": "string"
-			},
-			"IPlatformCreationResult": {
-				"properties": {
-					"id": {
-						"type": "string"
-					},
-					"name": {
-						"type": "string"
-					},
-					"type": {
-						"type": "string"
-					},
-					"statusPlatform": {
-						"$ref": "#/components/schemas/statusPlatform"
-					},
-					"lastSyncTime": {
-						"type": "number",
-						"format": "double",
-						"nullable": true
-					},
-					"url": {
-						"type": "string"
-					},
-					"updateUrl": {
-						"type": "string"
-					},
-					"vueClientUrl": {
-						"type": "string"
-					},
-					"address": {
-						"type": "string"
-					},
-					"TokenBosAdmin": {
-						"type": "string"
-					},
-					"TokenAdminBos": {
-						"type": "string"
-					},
-					"idPlatformOfAdmin": {
-						"type": "string"
-					},
-					"clientId": {
-						"type": "string"
-					},
-					"redirectUrl": {
-						"type": "string"
-					},
-					"grant_types": {
-						"anyOf": [
-							{
-								"type": "string"
-							},
-							{
-								"items": {
-									"type": "string"
-								},
-								"type": "array"
-							}
-						]
-					},
-					"userProfiles": {
-						"type": "number",
-						"format": "double"
-					},
-					"appProfiles": {
-						"type": "number",
-						"format": "double"
-					},
-					"loginServers": {
-						"type": "number",
-						"format": "double"
-					},
-					"profileClassifyByPriority": {
-						"items": {
-							"type": "string"
-						},
-						"type": "array"
-					},
-					"clientSecret": {
-						"type": "string",
-						"description": "Returned only once by POST /platforms."
-					}
-				},
-				"required": [
-					"name",
-					"type",
-					"statusPlatform",
-					"url",
-					"clientId",
-					"redirectUrl",
-					"grant_types",
-					"clientSecret"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
 			"IPlatformCreateRequest": {
 				"properties": {
 					"name": {
@@ -1594,13 +1111,13 @@
 					"url": {
 						"type": "string"
 					},
-					"vueClientUrl": {
-						"type": "string"
-					},
-					"updateUrl": {
-						"type": "string"
-					},
 					"address": {
+						"type": "string"
+					},
+					"clientId": {
+						"type": "string"
+					},
+					"clientSecret": {
 						"type": "string"
 					},
 					"grant_types": {
@@ -1631,11 +1148,18 @@
 				},
 				"required": [
 					"name",
-					"url",
-					"grant_types"
+					"redirectUrl",
+					"clientId"
 				],
 				"type": "object",
 				"additionalProperties": false
+			},
+			"statusPlatform": {
+				"enum": [
+					"connected",
+					"not connected"
+				],
+				"type": "string"
 			},
 			"IPlatform": {
 				"properties": {
@@ -1659,12 +1183,6 @@
 					"url": {
 						"type": "string"
 					},
-					"updateUrl": {
-						"type": "string"
-					},
-					"vueClientUrl": {
-						"type": "string"
-					},
 					"address": {
 						"type": "string"
 					},
@@ -1678,6 +1196,9 @@
 						"type": "string"
 					},
 					"clientId": {
+						"type": "string"
+					},
+					"clientSecret": {
 						"type": "string"
 					},
 					"redirectUrl": {
@@ -1695,18 +1216,6 @@
 								"type": "array"
 							}
 						]
-					},
-					"userProfiles": {
-						"type": "number",
-						"format": "double"
-					},
-					"appProfiles": {
-						"type": "number",
-						"format": "double"
-					},
-					"loginServers": {
-						"type": "number",
-						"format": "double"
 					},
 					"profileClassifyByPriority": {
 						"items": {
@@ -1735,12 +1244,6 @@
 					"redirectUrl": {
 						"type": "string"
 					},
-					"updateUrl": {
-						"type": "string"
-					},
-					"vueClientUrl": {
-						"type": "string"
-					},
 					"url": {
 						"type": "string"
 					},
@@ -1760,22 +1263,6 @@
 						"type": "array"
 					}
 				},
-				"type": "object",
-				"additionalProperties": false
-			},
-			"IPlatformSecretRotationResult": {
-				"properties": {
-					"clientId": {
-						"type": "string"
-					},
-					"clientSecret": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"clientId",
-					"clientSecret"
-				],
 				"type": "object",
 				"additionalProperties": false
 			},
@@ -1837,47 +1324,20 @@
 					"id": {
 						"type": "string"
 					},
-					"type": {
-						"type": "string"
-					},
 					"name": {
 						"type": "string"
 					},
+					"type": {
+						"type": "string"
+					},
 					"date": {
-						"type": "number",
-						"format": "double"
-					},
-					"category": {
 						"type": "string"
-					},
-					"event": {
-						"type": "string"
-					},
-					"action": {
-						"type": "string"
-					},
-					"outcome": {
-						"type": "string",
-						"enum": [
-							"success",
-							"failure",
-							"completed"
-						]
 					},
 					"message": {
 						"type": "string"
 					},
-					"changes": {
-						"items": {
-							"type": "string"
-						},
-						"type": "array"
-					},
 					"actor": {
 						"properties": {
-							"actorType": {
-								"type": "string"
-							},
 							"actorName": {
 								"type": "string"
 							},
@@ -1886,93 +1346,19 @@
 							}
 						},
 						"required": [
-							"actorType",
 							"actorName",
 							"actorId"
-						],
-						"type": "object"
-					},
-					"subject": {
-						"properties": {
-							"subjectType": {
-								"type": "string"
-							},
-							"subjectName": {
-								"type": "string"
-							},
-							"subjectId": {
-								"type": "string"
-							}
-						},
-						"required": [
-							"subjectType",
-							"subjectName",
-							"subjectId"
-						],
-						"type": "object"
-					},
-					"parentsInfo": {
-						"properties": {
-							"Gparent": {
-								"properties": {
-									"name": {
-										"type": "string"
-									},
-									"type": {
-										"type": "string"
-									},
-									"id": {
-										"type": "string"
-									}
-								},
-								"required": [
-									"name",
-									"type",
-									"id"
-								],
-								"type": "object"
-							},
-							"parent": {
-								"properties": {
-									"name": {
-										"type": "string"
-									},
-									"type": {
-										"type": "string"
-									},
-									"id": {
-										"type": "string"
-									}
-								},
-								"required": [
-									"name",
-									"type",
-									"id"
-								],
-								"type": "object"
-							}
-						},
-						"required": [
-							"Gparent",
-							"parent"
 						],
 						"type": "object"
 					}
 				},
 				"required": [
 					"id",
-					"type",
 					"name",
+					"type",
 					"date",
-					"category",
-					"event",
-					"action",
-					"outcome",
 					"message",
-					"changes",
-					"actor",
-					"subject",
-					"parentsInfo"
+					"actor"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -2079,12 +1465,6 @@
 						"type": "string"
 					},
 					"URLBos": {
-						"type": "string"
-					},
-					"vueClientUrl": {
-						"type": "string"
-					},
-					"updateUrl": {
 						"type": "string"
 					}
 				},
@@ -2315,7 +1695,7 @@
 								"schema": {
 									"anyOf": [
 										{
-											"$ref": "#/components/schemas/IApplicationCreationResult"
+											"$ref": "#/components/schemas/IApplication"
 										},
 										{
 											"properties": {
@@ -2562,59 +1942,6 @@
 				}
 			}
 		},
-		"/applications/{applicationId}/rotateSecret": {
-			"post": {
-				"operationId": "RotateApplicationSecret",
-				"responses": {
-					"200": {
-						"description": "Ok",
-						"content": {
-							"application/json": {
-								"schema": {
-									"anyOf": [
-										{
-											"$ref": "#/components/schemas/IApplicationSecretRotationResult"
-										},
-										{
-											"properties": {
-												"error": {
-													"type": "string"
-												}
-											},
-											"required": [
-												"error"
-											],
-											"type": "object"
-										}
-									]
-								}
-							}
-						}
-					}
-				},
-				"tags": [
-					"Applications"
-				],
-				"security": [
-					{
-						"jwt": [
-							"authAdmin",
-							"applications:update"
-						]
-					}
-				],
-				"parameters": [
-					{
-						"in": "path",
-						"name": "applicationId",
-						"required": true,
-						"schema": {
-							"type": "string"
-						}
-					}
-				]
-			}
-		},
 		"/applications/login": {
 			"post": {
 				"operationId": "Login",
@@ -2729,7 +2056,7 @@
 								"schema": {
 									"anyOf": [
 										{
-											"$ref": "#/components/schemas/IUserCreationResult"
+											"$ref": "#/components/schemas/IUser"
 										},
 										{
 											"properties": {
@@ -3157,59 +2484,6 @@
 				}
 			}
 		},
-		"/users/{userId}/resetPassword": {
-			"post": {
-				"operationId": "ResetUserPassword",
-				"responses": {
-					"200": {
-						"description": "Ok",
-						"content": {
-							"application/json": {
-								"schema": {
-									"anyOf": [
-										{
-											"$ref": "#/components/schemas/IUserPasswordResetResult"
-										},
-										{
-											"properties": {
-												"error": {
-													"type": "string"
-												}
-											},
-											"required": [
-												"error"
-											],
-											"type": "object"
-										}
-									]
-								}
-							}
-						}
-					}
-				},
-				"tags": [
-					"Users"
-				],
-				"security": [
-					{
-						"jwt": [
-							"authAdmin",
-							"users:password:update"
-						]
-					}
-				],
-				"parameters": [
-					{
-						"in": "path",
-						"name": "userId",
-						"required": true,
-						"schema": {
-							"type": "string"
-						}
-					}
-				]
-			}
-		},
 		"/users/getAuthAdmin": {
 			"post": {
 				"operationId": "GetAuthAdmin",
@@ -3313,9 +2587,6 @@
 											"$ref": "#/components/schemas/IUserToken"
 										},
 										{
-											"$ref": "#/components/schemas/IUserSession"
-										},
-										{
 											"properties": {
 												"error": {
 													"type": "string"
@@ -3364,7 +2635,7 @@
 								"schema": {
 									"anyOf": [
 										{
-											"$ref": "#/components/schemas/IUserSession"
+											"$ref": "#/components/schemas/IUserToken"
 										},
 										{
 											"properties": {
@@ -3778,78 +3049,6 @@
 					}
 				],
 				"parameters": []
-			},
-			"delete": {
-				"operationId": "DeleteLogs",
-				"responses": {
-					"200": {
-						"description": "Ok",
-						"content": {
-							"application/json": {
-								"schema": {
-									"anyOf": [
-										{
-											"properties": {
-												"deletedCount": {
-													"type": "number",
-													"format": "double"
-												}
-											},
-											"required": [
-												"deletedCount"
-											],
-											"type": "object"
-										},
-										{
-											"properties": {
-												"error": {
-													"type": "string"
-												}
-											},
-											"required": [
-												"error"
-											],
-											"type": "object"
-										}
-									]
-								}
-							}
-						}
-					}
-				},
-				"tags": [
-					"Logs"
-				],
-				"security": [
-					{
-						"jwt": [
-							"authAdmin",
-							"logs:delete"
-						]
-					}
-				],
-				"parameters": [],
-				"requestBody": {
-					"required": true,
-					"content": {
-						"application/json": {
-							"schema": {
-								"properties": {
-									"ids": {
-										"items": {
-											"type": "string"
-										},
-										"type": "array"
-									}
-								},
-								"required": [
-									"ids"
-								],
-								"type": "object"
-							}
-						}
-					}
-				}
 			}
 		},
 		"/logs/getPlatformsLogs": {
@@ -4130,24 +3329,7 @@
 						"description": "Created",
 						"content": {
 							"application/json": {
-								"schema": {
-									"anyOf": [
-										{
-											"$ref": "#/components/schemas/IPlatformCreationResult"
-										},
-										{
-											"properties": {
-												"error": {
-													"type": "string"
-												}
-											},
-											"required": [
-												"error"
-											],
-											"type": "object"
-										}
-									]
-								}
+								"schema": {}
 							}
 						}
 					}
@@ -4468,59 +3650,6 @@
 						}
 					}
 				}
-			}
-		},
-		"/platforms/{platformId}/rotateSecret": {
-			"post": {
-				"operationId": "RotatePlatformSecret",
-				"responses": {
-					"200": {
-						"description": "Ok",
-						"content": {
-							"application/json": {
-								"schema": {
-									"anyOf": [
-										{
-											"$ref": "#/components/schemas/IPlatformSecretRotationResult"
-										},
-										{
-											"properties": {
-												"error": {
-													"type": "string"
-												}
-											},
-											"required": [
-												"error"
-											],
-											"type": "object"
-										}
-									]
-								}
-							}
-						}
-					}
-				},
-				"tags": [
-					"Platforms"
-				],
-				"security": [
-					{
-						"jwt": [
-							"authAdmin",
-							"platforms:update"
-						]
-					}
-				],
-				"parameters": [
-					{
-						"in": "path",
-						"name": "platformId",
-						"required": true,
-						"schema": {
-							"type": "string"
-						}
-					}
-				]
 			}
 		},
 		"/platforms/{platformId}/getUserProfileList": {
@@ -4979,77 +4108,6 @@
 						}
 					}
 				}
-			}
-		},
-		"/tokens/verifySession": {
-			"get": {
-				"operationId": "VerifySession",
-				"responses": {
-					"200": {
-						"description": "Ok",
-						"content": {
-							"application/json": {
-								"schema": {
-									"properties": {
-										"userName": {
-											"type": "string"
-										},
-										"authenticated": {
-											"type": "boolean"
-										}
-									},
-									"required": [
-										"authenticated"
-									],
-									"type": "object"
-								}
-							}
-						}
-					}
-				},
-				"tags": [
-					"Tokens"
-				],
-				"security": [
-					{
-						"jwt": []
-					}
-				],
-				"parameters": []
-			}
-		},
-		"/tokens/logout": {
-			"post": {
-				"operationId": "Logout",
-				"responses": {
-					"200": {
-						"description": "Ok",
-						"content": {
-							"application/json": {
-								"schema": {
-									"properties": {
-										"message": {
-											"type": "string"
-										}
-									},
-									"required": [
-										"message"
-									],
-									"type": "object"
-								}
-							}
-						}
-					}
-				},
-				"tags": [
-					"Tokens"
-				],
-				"security": [
-					{
-						"jwt": []
-					}
-				],
-				"parameters": []
 			}
 		},
 		"/tokens": {

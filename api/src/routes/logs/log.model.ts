@@ -32,22 +32,11 @@ export interface ILog {
   id: string;
   type: string;
   name: string;
-  date: number;
-  category: string;
-  event: string;
-  action: string;
-  outcome: "success" | "failure" | "completed";
+  date: string;
   message: string;
-  changes: string[];
-  actor: {
+  actor?: {
     actorId: string;
     actorName: string;
-    actorType: string;
-  };
-  subject: {
-    subjectId: string;
-    subjectName: string;
-    subjectType: string;
   };
   parentsInfo: {
     parent: {

@@ -22,8 +22,6 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { ILog } from "../logs/log.model";
-
 export interface IPlatformList {
 	platformId: string;
 	platformName?: string;
@@ -45,6 +43,7 @@ export interface IUser {
 	type?: string;
 	name?: string; //nom du noeud du graph
 	userName?: string;
+	password?: string;
 	email?: string;
 	telephone?: string;
 	info?: string; // champs libre optionnel
@@ -62,22 +61,13 @@ export enum IUserType {
 
 export interface IUserCreationParams {
 	userName: string;
+	password: string;
 	email?: string;
 	telephone?: string;
 	info?: string; // champs libre optionnel
+	mustChangePassword?: boolean;
 	userType?: IUserType;
 	platformList?: IPlatformList[];
-}
-
-export interface IUserCreationResult extends IUser {
-	/** Returned only by POST /users. It is never persisted in clear text. */
-	initialPassword: string;
-}
-
-export interface IUserPasswordResetResult {
-	userName: string;
-	/** Returned only once by POST /users/{userId}/resetPassword. */
-	temporaryPassword: string;
 }
 
 export interface IUpdateUserPassword {
@@ -88,11 +78,13 @@ export interface IUpdateUserPassword {
 
 export interface IUserUpdateParams {
 	userName?: string;
+	password?: string;
 	email?: string;
 	telephone?: string;
 	info?: string; // champs libre optionnel
 	mustChangePassword?: boolean;
 	userType?: IUserType;
+	grant_types?: string[];
 	platformList?: IPlatformList[];
 }
 export interface IAuthAdminUpdateParams {
@@ -108,4 +100,14 @@ export interface IUserLoginParams {
 	userName: string;
 	password: string;
 }
-export interface IUserLogs extends ILog {}
+export interface IUserLogs {
+	id: string;
+	name: string;
+	type: string;
+	date: string;
+	message: string;
+	actor: {
+		actorId: string;
+		actorName: string;
+	};
+}

@@ -26,12 +26,10 @@ import { PLATFORM_LIST, AUTH_SERVICE_PLATFORM_RELATION_NAME, PLATFORM_TYPE, AUTH
 import { SPINAL_RELATION_PTR_LST_TYPE, SpinalContext, SpinalNode } from "spinal-env-viewer-graph-service";
 import { OperationError } from "../../utilities/operation-error";
 import { HttpStatusCode } from "../../utilities/http-status-code";
-import { IPlatform, IPlatformCreateRequest, IPlatformCreationResult, IPlatformSecretRotationResult, IPlatformUpdateParams, statusPlatform, IRegisterParams, IRegisterKeyObject, IPlatformLogs, ISAMLAuthenticationInfo, IOAuthAuthenticationInfo, ILocalAuthenticationInfo } from "./platform.model";
+import { IPlatform, IPlatformCreateRequest, IPlatformUpdateParams, statusPlatform, IRegisterParams, IRegisterKeyObject, IPlatformLogs, ISAMLAuthenticationInfo, IOAuthAuthenticationInfo, ILocalAuthenticationInfo } from "./platform.model";
 import SpinalMiddleware from "../../spinalMiddleware";
 import { ProfileServices } from "./profileServices";
-import { deleteProfileAndUnlinkAssignments, unlinkCodeProfilesForPlatform } from "./profileCleanup";
 import { OrganService } from "../organ/organService";
-import SpinalUniqueCodeService from "../uniqueCode/codeService";
 import jwt = require("jsonwebtoken");
 import { LogsService } from "../logs/logService";
 import { TokensService } from "../tokens/tokenService";
@@ -39,14 +37,11 @@ const { setEnvValue } = require("../../../writeToenvFile");
 import { isLocalAuthenticationInfo, isOAuthAuthenticationInfo, isSAMLAuthenticationInfo } from "./utils";
 import loginService from "../loginServer/loginServerService";
 import axios from "axios";
-import { validatePlatformCreationPayload, validatePlatformUpdatePayload } from "./platformPayloadValidation";
-import { generateClientId, generateClientSecret } from "../../security/generatedCredentials";
-const bcrypt = require("bcrypt");
 
 export class PlatformService {
 	static instance: PlatformService;
-	public platFormContext: SpinalContext | null = null;
-	public registerKeyContext: SpinalContext | null = null;
+	public platFormContext: SpinalContext;
+	public registerKeyContext: SpinalContext;
 
 	private constructor() {}
 
@@ -87,18 +82,10 @@ export class PlatformService {
 		});
 	}
 
-	public async createPlateform(platformCreationParms: IPlatformCreateRequest): Promise<IPlatformCreationResult> {
+	public async createPlateform(platformCreationParms: IPlatformCreateRequest): Promise<IPlatform> {
 		try {
-			platformCreationParms = validatePlatformCreationPayload(platformCreationParms);
-			if (platformCreationParms.loginServerIds === undefined) {
-				platformCreationParms.loginServerIds = [loginService.getLocalServer().getId().get()];
-			}
-			const clientId = generateClientId();
-			const clientSecret = generateClientSecret();
-			const creationParams = { ...platformCreationParms, clientId, clientSecret: await bcrypt.hash(clientSecret, 10) };
-			await this._assertPlatformUniqueness(creationParams);
-			await this._assertLoginServersExist(platformCreationParms.loginServerIds);
-			const _platformCreationParms = this._formatPlatformCreationParams(creationParams);
+			await this._assertPlatformUniqueness(platformCreationParms);
+			const _platformCreationParms = this._formatPlatformCreationParams(platformCreationParms);
 
 			// const isValid = this._verifyAuthInfo(platformCreationParms.authentication_method, platformCreationParms.authentication_info);
 
@@ -114,13 +101,13 @@ export class PlatformService {
 			}
 
 			const res = await context.addChildInContext(plateformNode, AUTH_SERVICE_PLATFORM_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context);
-			await this.addLoginServerToPlatform(res, platformCreationParms.loginServerIds);
-			await LogsService.getInstance().createLog(res, PLATFORM_LOG_CATEGORY_NAME, EVENTS_NAMES.REGISTER, EVENTS_REQUEST_NAMES.REGISTER_VALID, EVENTS_REQUEST_NAMES.REGISTER_VALID, { changedFields: Object.keys(platformCreationParms) });
+			await LogsService.getInstance().createLog(res, PLATFORM_LOG_CATEGORY_NAME, EVENTS_NAMES.REGISTER, EVENTS_REQUEST_NAMES.REGISTER_VALID, EVENTS_REQUEST_NAMES.REGISTER_VALID);
 
-			return { ...this._formatPlatform(res), clientSecret };
+			await this.addLoginServerToPlatform(res, platformCreationParms.loginServerIds);
+
+			return this._formatPlatform(res);
 		} catch (error) {
 			await LogsService.getInstance().createLog(undefined, PLATFORM_LOG_CATEGORY_NAME, EVENTS_NAMES.REGISTER, EVENTS_REQUEST_NAMES.REGISTER_NOT_VALID, EVENTS_REQUEST_NAMES.REGISTER_NOT_VALID);
-			if (error instanceof OperationError) throw error;
 			throw new OperationError("NOT_CREATED", HttpStatusCode.BAD_REQUEST);
 		}
 	}
@@ -128,19 +115,7 @@ export class PlatformService {
 	public async getPlateforms(): Promise<IPlatform[]> {
 		const platforms = await this.getPlatformsNodes();
 
-		return Promise.all(platforms.map(async (platform) => {
-			const [userProfiles, appProfiles, loginServers] = await Promise.all([
-				platform.getChildren(AUTH_SERVICE_USER_PROFILE_RELATION_NAME),
-				platform.getChildren(AUTH_SERVICE_APP_PROFILE_RELATION_NAME),
-				platform.getChildren(PLATFORM_TO_LOGIN_SERVER),
-			]);
-			return {
-				...this._formatPlatform(platform),
-				userProfiles: userProfiles.length,
-				appProfiles: appProfiles.length,
-				loginServers: loginServers.length,
-			};
-		}));
+		return platforms.map((platform) => this._formatPlatform(platform));
 	}
 
 	public async getPlateform(id: string): Promise<IPlatform> {
@@ -161,11 +136,9 @@ export class PlatformService {
 		return found;
 	}
 
-	public async getPlateformByApiUrl(apiUrl: string): Promise<SpinalNode | undefined> {
+	public async getPlateformByApiUrl(apiUrl: string): Promise<SpinalNode> {
 		const platforms = await this.getPlatformsNodes();
-		const found = platforms.find((platform) => {
-			return platform.info.redirectUrl?.get().includes(apiUrl) || platform.info.url?.get().includes(apiUrl) || platform.info.updateUrl?.get().includes(apiUrl);
-		});
+		const found = platforms.find((platform) => platform.info.redirectUrl?.get().includes(apiUrl) || platform.info.url?.get().includes(apiUrl));
 
 		return found;
 	}
@@ -173,33 +146,17 @@ export class PlatformService {
 	public async updatePlateform(id: string, requestBody: IPlatformUpdateParams): Promise<IPlatform> {
 		const [platform] = await this.getPlatformsNodes(id);
 		if (!platform) throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
-		requestBody = validatePlatformUpdatePayload(requestBody);
-		await this._assertPlatformUpdateUniqueness(id, requestBody);
-		await this._assertLoginServersExist(requestBody.loginServerIds);
 
 		for (const [key, value] of Object.entries(requestBody)) {
-			if (key !== "loginServerIds" && value !== undefined) {
-				if (platform.info[key]) platform.info[key].set(value);
-				else platform.info.add_attr(key, value);
-			}
+			if (platform.info[key] && value !== undefined && value !== null) platform.info.mod_attr(key, value);
 		}
 
 		if (requestBody.loginServerIds) {
 			await this.editLoginServerLink(platform, requestBody.loginServerIds);
 		}
 
-		await LogsService.getInstance().createLog(platform, PLATFORM_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, EVENTS_REQUEST_NAMES.EDIT_VALID, { changedFields: Object.keys(requestBody) });
+		await LogsService.getInstance().createLog(platform, PLATFORM_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, EVENTS_REQUEST_NAMES.EDIT_VALID);
 		return this._formatPlatform(platform);
-	}
-
-	public async rotateClientSecret(platformId: string): Promise<IPlatformSecretRotationResult> {
-		const [platform] = await this.getPlatformsNodes(platformId);
-		if (!platform) throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
-
-		const clientSecret = generateClientSecret();
-		platform.info.clientSecret.set(await bcrypt.hash(clientSecret, 10));
-		await LogsService.getInstance().createLog(platform, PLATFORM_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, "client secret rotated", { changedFields: ["clientSecret"] });
-		return { clientId: platform.info.clientId.get(), clientSecret };
 	}
 
 	public async deletePlatform(id: string): Promise<void> {
@@ -207,17 +164,6 @@ export class PlatformService {
 
 		if (platform) {
 			await LogsService.getInstance().createLog(platform, PLATFORM_LOG_CATEGORY_NAME, EVENTS_NAMES.DELETE, EVENTS_REQUEST_NAMES.DELETE_VALID, EVENTS_REQUEST_NAMES.DELETE_VALID);
-			const codes = await SpinalUniqueCodeService.getInstance().getAllCodes();
-			unlinkCodeProfilesForPlatform(String(platform.getId().get()), codes);
-
-			const [userProfiles, appProfiles] = await Promise.all([
-				platform.getChildren(AUTH_SERVICE_USER_PROFILE_RELATION_NAME),
-				platform.getChildren(AUTH_SERVICE_APP_PROFILE_RELATION_NAME),
-			]);
-			for (const profile of [...userProfiles, ...appProfiles]) {
-				await deleteProfileAndUnlinkAssignments(profile, codes);
-			}
-
 			return platform.removeFromGraph();
 		}
 
@@ -231,9 +177,8 @@ export class PlatformService {
 
 		if (lastToken !== platformCredential.token) throw new OperationError("UNAUTHORIZED", HttpStatusCode.UNAUTHORIZED);
 
-		const token = this.generateTokenBosAdmin(client?.getName()?.get());
-		client?.info?.mod_attr("TokenBosAdmin", token);
-		await LogsService.getInstance().createLog(client, PLATFORM_LOG_CATEGORY_NAME, EVENTS_NAMES.UPDATE_TOKEN, EVENTS_REQUEST_NAMES.UPDATE_TOKEN_VALID, "platform token updated", { changedFields: ["TokenBosAdmin"] });
+		const token = this.generateTokenBosAdmin(client.getName().get());
+		client.info.mod_attr("TokenBosAdmin", token);
 		return token;
 	}
 
@@ -275,8 +220,6 @@ export class PlatformService {
 
 	public async updateRegisterKeyNode(): Promise<IRegisterKeyObject> {
 		const child = await this.getRegisterKeySpinalNode();
-		if (!child) throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
-
 		child.info.value.set(this.generateRegisterKey());
 
 		return {
@@ -289,7 +232,6 @@ export class PlatformService {
 
 	public async getRegisterKeyNode(): Promise<IRegisterKeyObject> {
 		const found = await this.getRegisterKeySpinalNode();
-		if (!found) throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
 
 		return {
 			id: found.getId().get(),
@@ -316,12 +258,10 @@ export class PlatformService {
 
 	public async registerNewPlatform(object: IRegisterParams): Promise<IPlatform | string> {
 		const plateform = await this.getPlatformByClientId(object.clientId);
-		const storedSecret = plateform?.info.clientSecret?.get();
-		if (!plateform || !(await this._verifyClientSecret(object.clientSecret, storedSecret))) {
+		if (!plateform || plateform.info.clientSecret?.get() !== object.clientSecret) {
 			await LogsService.getInstance().createLog(undefined, PLATFORM_LOG_CATEGORY_NAME, EVENTS_NAMES.REGISTER, EVENTS_REQUEST_NAMES.REGISTER_NOT_VALID, "Invalid ClientId or ClientSecret");
 			throw new OperationError("Invalid ClientId or ClientSecret", HttpStatusCode.BAD_REQUEST);
 		}
-		if (!storedSecret.startsWith("$2")) plateform.info.clientSecret.set(await bcrypt.hash(object.clientSecret, 10));
 
 		const plateformName = plateform.getName().get();
 		const tokenBosAdmin = this.generateTokenBosAdmin(plateformName);
@@ -330,11 +270,10 @@ export class PlatformService {
 		plateform.info.mod_attr("TokenBosAdmin", tokenBosAdmin);
 		plateform.info.mod_attr("TokenAdminBos", "");
 
-		await LogsService.getInstance().createLog(plateform, PLATFORM_LOG_CATEGORY_NAME, EVENTS_NAMES.REGISTER, EVENTS_REQUEST_NAMES.REGISTER_VALID, "platform registered", { changedFields: ["statusPlatform", "TokenBosAdmin", "TokenAdminBos"] });
 		return this._formatPlatform(plateform);
 	}
 
-	public async updateNewPlatform(updateParams: any) {
+	public async updateNewPlatform(updateParams) {
 		const [platform] = await this.getPlatformsNodes(updateParams.platformId);
 		if (!platform) throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
 
@@ -357,7 +296,7 @@ export class PlatformService {
 				// if the token is not already set
 				await this.updateTokenAdminBosInGraph(platform, updateParams.TokenAdminBos);
 
-			await LogsService.getInstance().createLog(platform, PLATFORM_LOG_CATEGORY_NAME, EVENTS_NAMES.PUSH_DATA, EVENTS_REQUEST_NAMES.PUSH_DATA, "Push Data Valid ", { changedFields: ["organList", "userProfileList", "appProfileList", "lastSyncTime"] });
+			await LogsService.getInstance().createLog(platform, PLATFORM_LOG_CATEGORY_NAME, EVENTS_NAMES.PUSH_DATA, EVENTS_REQUEST_NAMES.PUSH_DATA, "Push Data Valid ");
 			return;
 		}
 
@@ -384,9 +323,7 @@ export class PlatformService {
 	public async sendUpdatePlatformDataRequest(plateformId: string) {
 		const [plateform] = await this.getPlatformsNodes(plateformId);
 		const token = plateform?.info?.TokenAdminBos?.get();
-		const tempUrl = plateform?.info?.updateUrl?.get();
-
-		let url = tempUrl || plateform?.info?.url?.get();
+		let url = plateform?.info?.url?.get();
 
 		if (!token || !url) {
 			throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
@@ -396,36 +333,6 @@ export class PlatformService {
 			plateform.info.mod_attr("lastSyncTime", Date.now());
 			return plateform.info.get();
 		});
-	}
-
-	public async getPlatformLoginConfig(url: string, clientUrl: string): Promise<{ cookieName: string; clientUrl: string } | undefined> {
-		const platform = await this.getPlateformByApiUrl(url);
-		if (!platform) return undefined;
-
-		const token = platform.info.TokenAdminBos?.get();
-		return axios
-			.get(`${url}/api/v1/get_bos_cookie_name`, {
-				headers: { Authorization: `Bearer ${token}` },
-				params: { clientUrl },
-			})
-			.then((result) => {
-				const cookieName = result.data?.name;
-				const clientUrl = result.data?.clientUrl;
-				if (typeof cookieName !== "string" || !/^[A-Za-z0-9_-]+$/.test(cookieName)) return undefined;
-				if (typeof clientUrl !== "string") return undefined;
-
-				const parsedClientUrl = new URL(clientUrl);
-				if (!["http:", "https:"].includes(parsedClientUrl.protocol)) return undefined;
-				return { cookieName, clientUrl: clientUrl.replace(/\/$/, "") };
-			})
-			.catch(() => undefined);
-	}
-
-	public async getPlatformCookieName(url: string): Promise<string | undefined> {
-		const platform = await this.getPlateformByApiUrl(url);
-		const clientUrl = platform?.info.vueClientUrl?.get();
-		if (!clientUrl) return undefined;
-		return this.getPlatformLoginConfig(url, clientUrl).then((config) => config?.cookieName);
 	}
 
 	public async updateTokenAdminBosInGraph(platform: string | SpinalNode, token: string): Promise<string> {
@@ -443,13 +350,23 @@ export class PlatformService {
 		try {
 			const [platform] = await this.getPlatformsNodes(id);
 			const logs = await platform.getChildren(AUTH_SERVICE_LOG_RELATION_NAME);
-			return Promise.all(logs.map((log) => LogsService.getInstance().formatLog(log)));
+			return logs.map((log) => ({
+				id: log.getId().get(),
+				type: log.getType().get(),
+				name: log.getName().get(),
+				date: log.info.date.get(),
+				message: log.info.message.get(),
+				actor: {
+					actorId: log.info.actor.actorId.get(),
+					actorName: log.info.actor.actorName.get(),
+				},
+			}));
 		} catch (error) {
 			throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
 		}
 	}
 
-	public async getRegisterKeySpinalNode(): Promise<SpinalNode | undefined> {
+	public async getRegisterKeySpinalNode(): Promise<SpinalNode> {
 		const context = await this.getRegisterKeyContext();
 		const childrens = await context.getChildren(AUTH_SERVICE_INFO_ADMIN_RELATION_NAME);
 		return childrens.find((child) => child.getName().get() === "registerKey");
@@ -463,7 +380,7 @@ export class PlatformService {
 		return nodes.filter((platform) => platform.getId().get() === id || platform.info.clientId?.get() === id);
 	}
 
-	public async getPlatformByClientId(clientId: string): Promise<SpinalNode | undefined> {
+	public async getPlatformByClientId(clientId: string): Promise<SpinalNode> {
 		const nodes = await this.getPlatformsNodes();
 		return nodes.find((platform) => platform.info.clientId?.get() === clientId);
 	}
@@ -497,7 +414,7 @@ export class PlatformService {
 			const id = el.getId().get();
 			obj[id] = el;
 			return obj;
-		}, {} as Record<string, SpinalNode>);
+		}, {});
 
 		const idsToAdd = [];
 
@@ -534,24 +451,17 @@ export class PlatformService {
 			statusPlatform: platform.info.statusPlatform?.get(),
 			url: platform.info.url?.get(),
 			redirectUrl: platform.info.redirectUrl?.get(),
-			updateUrl: platform.info.updateUrl?.get(),
-			vueClientUrl: platform.info.vueClientUrl?.get(),
 			address: platform.info.address?.get(),
 			TokenBosAdmin: platform.info.TokenBosAdmin?.get(),
 			TokenAdminBos: platform.info.TokenAdminBos?.get(),
 			idPlatformOfAdmin: platform.info.idPlatformOfAdmin?.get(),
 			clientId: platform.info.clientId?.get(),
+			clientSecret: platform.info.clientSecret?.get(),
 			lastSyncTime: platform.info.lastSyncTime?.get(),
 			grant_types: platform.info.grant_types?.get() || [],
 			// authentication_method: platform.info.authentication_method?.get(),
 			// authentication_info: platform.info.authentication_info?.get(),
 		};
-	}
-
-	private async _verifyClientSecret(candidate: string, stored: string): Promise<boolean> {
-		if (!stored || typeof candidate !== "string") return false;
-		if (stored.startsWith("$2")) return bcrypt.compare(candidate, stored);
-		return candidate === stored; // Compatibility with existing platform records.
 	}
 
 	private _verifyAuthInfo(authentication_method: CONNECTION_METHODS, authentication_info: ISAMLAuthenticationInfo | IOAuthAuthenticationInfo | ILocalAuthenticationInfo): Boolean {
@@ -570,15 +480,14 @@ export class PlatformService {
 		}
 	}
 
-	private _formatPlatformCreationParams(platformCreationParms: IPlatformCreateRequest & { clientId: string; clientSecret: string }) {
-		let grant_types = platformCreationParms.grant_types;
+	private _formatPlatformCreationParams(platformCreationParms: IPlatformCreateRequest) {
+		let grant_types = platformCreationParms.grant_types || [];
 		if (!Array.isArray(grant_types)) grant_types = [grant_types];
-		const { loginServerIds, ...storedParameters } = platformCreationParms;
 
-		return Object.assign({}, storedParameters, {
+		return Object.assign({}, platformCreationParms, {
 			clientSecret: platformCreationParms.clientSecret,
-			url: platformCreationParms.url,
-			redirectUrl: platformCreationParms.redirectUrl,
+			url: platformCreationParms.url || platformCreationParms.redirectUrl,
+			redirectUrl: platformCreationParms.redirectUrl || platformCreationParms.url,
 			address: platformCreationParms.address || "",
 			statusPlatform: statusPlatform["not connected"],
 			grant_types,
@@ -591,7 +500,7 @@ export class PlatformService {
 		});
 	}
 
-	private async _assertPlatformUniqueness(platformCreationParms: IPlatformCreateRequest & { clientId: string }): Promise<void> {
+	private async _assertPlatformUniqueness(platformCreationParms: IPlatformCreateRequest): Promise<void> {
 		const platforms = await this.getPlatformsNodes();
 		const normalizedName = String(platformCreationParms.name || "")
 			.trim()
@@ -612,26 +521,6 @@ export class PlatformService {
 
 		const hasSameClientId = platforms.some((platform) => String(platform.info.clientId?.get() || "").trim() === normalizedClientId);
 		if (hasSameClientId) throw new OperationError("PLATFORM_CLIENT_ID_ALREADY_USED", HttpStatusCode.BAD_REQUEST);
-	}
-
-	private async _assertPlatformUpdateUniqueness(platformId: string, requestBody: IPlatformUpdateParams): Promise<void> {
-		if (requestBody.name === undefined) return;
-		const platforms = await this.getPlatformsNodes();
-		const normalizedName = requestBody.name.toLowerCase();
-		const duplicateName = platforms.some(
-			(platform) =>
-				platform.getId().get() !== platformId &&
-				String(platform.getName()?.get() || "")
-					.trim()
-					.toLowerCase() === normalizedName,
-		);
-		if (duplicateName) throw new OperationError("PLATFORM_NAME_ALREADY_USED", HttpStatusCode.BAD_REQUEST);
-	}
-
-	private async _assertLoginServersExist(ids?: string[]): Promise<void> {
-		if (ids === undefined || ids.length === 0) return;
-		const servers = await loginService.getServeralServersById(ids);
-		if (servers.length !== ids.length) throw new OperationError("LOGIN_SERVER_NOT_FOUND", HttpStatusCode.BAD_REQUEST);
 	}
 }
 
@@ -692,13 +581,12 @@ async function updateAppUserProfile(oldList: SpinalNode<any>[], platform: Spinal
 				arrayCreate.push(newItem);
 			}
 		}
-		const codes = arrayDelete.length > 0 ? await SpinalUniqueCodeService.getInstance().getAllCodes() : [];
 		for (const item of arrayDelete) {
-			await deleteProfileAndUnlinkAssignments(item, codes);
+			await item.removeFromGraph();
 		}
 
 		for (const item of arrayCreate) {
-			await profileServices.createUserProfileService({
+			profileServices.createUserProfileService({
 				userProfileId: item.userProfileId,
 				name: item.label,
 				platformId: platform.getId().get(),
@@ -722,12 +610,11 @@ async function updateAppUserProfile(oldList: SpinalNode<any>[], platform: Spinal
 				arrayCreate.push(newItem);
 			}
 		}
-		const codes = arrayDelete.length > 0 ? await SpinalUniqueCodeService.getInstance().getAllCodes() : [];
 		for (const item of arrayDelete) {
-			await deleteProfileAndUnlinkAssignments(item, codes);
+			await item.removeFromGraph();
 		}
 		for (const item of arrayCreate) {
-			await profileServices.createAppProfileService({
+			profileServices.createAppProfileService({
 				appProfileId: item.appProfileId,
 				name: item.label,
 				platformId: platform.getId().get(),

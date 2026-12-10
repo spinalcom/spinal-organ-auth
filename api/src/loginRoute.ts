@@ -6,21 +6,13 @@ import { IPlatform } from "./routes/platform/platform.model";
 import loginService from "./routes/loginServer/loginServerService";
 import * as path from "path";
 import { UserService } from "./routes/authUser/userService";
-import { sendResponseToClientUrl } from "./utilities/formatResponseHtml";
-import { URLSearchParams } from "url";
+import { formatResponseHtml } from "./utilities/formatResponseHtml";
 
 export async function redirectToLoginPage(req: express.Request, res: express.Response) {
 	try {
 		const platformInstance = PlatformService.getInstance();
 		const client_id = req.params?.plateformClientId;
 		if (!client_id) throw { status: HttpStatusCode.BAD_REQUEST, message: "invalid clientId" };
-		const session = (req as any).session;
-		const requestedClientUrl = typeof req.query.clientUrl === "string" ? req.query.clientUrl.trim().replace(/\/$/, "") : "";
-		const clientUrl = requestedClientUrl || session?.loginClientUrl || "";
-		if (!clientUrl) throw { status: HttpStatusCode.BAD_REQUEST, message: "invalid clientUrl" };
-		const parsedClientUrl = new URL(clientUrl);
-		if (!["http:", "https:"].includes(parsedClientUrl.protocol)) throw { status: HttpStatusCode.BAD_REQUEST, message: "invalid clientUrl" };
-		session.loginClientUrl = clientUrl;
 
 		const platform = await platformInstance.getPlateformByClientId(client_id);
 		if (!platform) throw { status: HttpStatusCode.BAD_REQUEST, message: "invalid clientId" };
@@ -89,18 +81,11 @@ async function loginWithLocal(req: express.Request, res: express.Response) {
 		const body = req.body;
 
 		const userToken = await UserService.getInstance().login(body, platform.id);
-		return await sendResponseToClientUrl(res, platform, platform.url, userToken);
+		const html = formatResponseHtml(platform.redirectUrl, userToken);
+
+		res.send(html);
 	} catch (error) {
 		console.error(error);
-		const accountLocked = error?.status === HttpStatusCode.LOCKED || error?.message === "ACCOUNT_LOCKED";
-		res.redirect(buildLocalLoginFailureUrl(platformId, req.body?.userName, accountLocked));
+		res.redirect(`/login/${platformId}?error=true`);
 	}
-}
-
-export function buildLocalLoginFailureUrl(platformId: string, userName?: unknown, accountLocked: boolean = false): string {
-	const query = new URLSearchParams({ error: "true" });
-	if (accountLocked) query.set("account_locked", "true");
-	if (typeof userName === "string" && userName.length > 0) query.set("userName", userName);
-
-	return `/login/${encodeURIComponent(platformId)}?${query.toString()}`;
 }

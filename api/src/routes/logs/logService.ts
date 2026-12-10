@@ -27,13 +27,14 @@ import { SpinalGraphService, SpinalGraph, SpinalContext, SpinalNode } from "spin
 import SpinalMiddleware from "../../spinalMiddleware";
 import { ILog } from "./log.model";
 import { PlatformService } from "../platform/platformServices";
-import { getAuditActor } from "./auditContext";
+import { logNodeTree } from "../../utilities/log";
+import { log } from "console";
 
 export class LogsService {
 	static instance: LogsService;
-	public context: SpinalContext | null = null;
+	public context: SpinalContext;
 
-	private constructor() {}
+	private constructor() { }
 
 	public static getInstance(): LogsService {
 		if (!this.instance) this.instance = new LogsService();
@@ -85,18 +86,29 @@ export class LogsService {
 
 	public async createLogTree(): Promise<SpinalNode[]> {
 		const promises = [this.createUserLogsCategory(), this.createApplicationLogsCategory(), this.createPlatformLogsCategory(), this.createAdminLogsCategory()];
-		const nodes = await Promise.all(promises);
-		const context = await this.getLogsContext();
-		const result: SpinalNode[] = [];
-		for (const node of nodes) {
-			result.push(await context.addChildInContext(node, AUTH_SERVICE_LOG_CATEGORY_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST));
-		}
-		return result;
+		return Promise.all(promises).then(async (nodes) => {
+			const context = await this.getLogsContext();
+			const res = [];
+			for (const node of nodes) {
+				const n = await context.addChildInContext(node, AUTH_SERVICE_LOG_CATEGORY_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST);
+				res.push(n);
+			}
+
+			// return res;
+			return nodes;
+		});
 	}
 
 	public async createEventLogNodes(parent: SpinalNode, contextNode: SpinalNode, nodeNames: string[], nodeType: string, relationFromParentName: string) {
-		const nodes = await Promise.all(nodeNames.map((name) => this.createEventTypeGraph(parent, new SpinalNode(name, nodeType), contextNode)));
-		await Promise.all(nodes.map((node) => parent.addChildInContext(node, relationFromParentName, AUTH_SERVICE_RELATION_TYPE_PTR_LST, contextNode)));
+		const promises = nodeNames.map(async (name) => {
+			const node = new SpinalNode(name, nodeType);
+			return this.createEventTypeGraph(parent, node, contextNode);
+		});
+
+		Promise.all(promises).then(async (nodes) => {
+			const promises = nodes.map((node) => parent.addChildInContext(node, relationFromParentName, AUTH_SERVICE_RELATION_TYPE_PTR_LST, contextNode));
+			return Promise.all(promises);
+		});
 	}
 
 	public async createEventTypeGraph(category: SpinalNode, eventLogNode: SpinalNode, context?: SpinalContext) {
@@ -135,11 +147,10 @@ export class LogsService {
 	}
 
 	public async createEventRequestsUserLogs(eventLog: SpinalNode, context?: SpinalContext) {
-		let names: string[] = [];
+		let names = [];
 		context = context || (await this.getLogsContext());
-		if (!context) throw new Error("Logs context not found");
-
 		const eventName = eventLog.getName().get();
+
 		switch (eventName) {
 			case EVENTS_NAMES.CONNECTION:
 				names = [EVENTS_REQUEST_NAMES.LOGIN_VALID, EVENTS_REQUEST_NAMES.USER_VALID_UNKNOWN_PASSWORD, EVENTS_REQUEST_NAMES.USER_NOT_VALID];
@@ -156,14 +167,16 @@ export class LogsService {
 		}
 
 		const nodes = this.createEventRequestNodes(names, USER_REQUEST_EVENT_LOG_TYPE);
-		return Promise.all(nodes.map((node) => eventLog.addChildInContext(node, AUTH_SERVICE_LOG_REQUEST_EVENT_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context)));
+		const promises = nodes.map((node) => eventLog.addChildInContext(node, AUTH_SERVICE_LOG_REQUEST_EVENT_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context));
+
+		return Promise.all(promises);
 	}
 
 	public async createEventRequestsApplicationLogs(eventLog: SpinalNode, context?: SpinalContext) {
-		let names: string[] = [];
+		let names = [];
 		context = context || (await this.getLogsContext());
-		if (!context) throw new Error("Logs context not found");
 		const eventName = eventLog.getName().get();
+
 		switch (eventName) {
 			case EVENTS_NAMES.CONNECTION:
 				names = [EVENTS_REQUEST_NAMES.LOGIN_VALID, EVENTS_REQUEST_NAMES.LOGIN_NOT_VALID];
@@ -180,14 +193,16 @@ export class LogsService {
 		}
 
 		const nodes = this.createEventRequestNodes(names, APPLICATION_REQUEST_EVENT_LOG_TYPE);
-		return Promise.all(nodes.map((node) => eventLog.addChildInContext(node, AUTH_SERVICE_LOG_REQUEST_EVENT_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context)));
+		const promises = nodes.map((node) => eventLog.addChildInContext(node, AUTH_SERVICE_LOG_REQUEST_EVENT_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context));
+
+		return Promise.all(promises);
 	}
 
 	public async createEventRequestsPlatformLogs(eventLog: SpinalNode, context?: SpinalContext) {
-		let names: string[] = [];
+		let names = [];
 		context = context || (await this.getLogsContext());
-		if (!context) throw new Error("Logs context not found");
 		const eventName = eventLog.getName().get();
+
 		switch (eventName) {
 			case EVENTS_NAMES.REGISTER:
 				names = [EVENTS_REQUEST_NAMES.REGISTER_VALID, EVENTS_REQUEST_NAMES.REGISTER_NOT_VALID];
@@ -207,14 +222,16 @@ export class LogsService {
 		}
 
 		const nodes = this.createEventRequestNodes(names, PLATFORM_REQUEST_EVENT_LOG_TYPE);
-		return Promise.all(nodes.map((node) => eventLog.addChildInContext(node, AUTH_SERVICE_LOG_REQUEST_EVENT_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context)));
+		const promises = nodes.map((node) => eventLog.addChildInContext(node, AUTH_SERVICE_LOG_REQUEST_EVENT_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context));
+
+		return Promise.all(promises);
 	}
 
 	public async createEventRequestsAdminLogs(eventLog: SpinalNode, context?: SpinalContext) {
-		let names: string[] = [];
+		let names = [];
 		context = context || (await this.getLogsContext());
-		if (!context) throw new Error("Logs context not found");
 		const eventName = eventLog.getName().get();
+
 		switch (eventName) {
 			case EVENTS_NAMES.CONNECTION:
 				names = [EVENTS_REQUEST_NAMES.CONNECTION_VALID, EVENTS_REQUEST_NAMES.CONNECTION_NOT_VALID];
@@ -231,77 +248,56 @@ export class LogsService {
 		}
 
 		const nodes = this.createEventRequestNodes(names, ADMIN_REQUEST_EVENT_LOG_TYPE);
-		return Promise.all(nodes.map((node) => eventLog.addChildInContext(node, AUTH_SERVICE_LOG_REQUEST_EVENT_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context)));
+		const promises = nodes.map((node) => eventLog.addChildInContext(node, AUTH_SERVICE_LOG_REQUEST_EVENT_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context));
+
+		return Promise.all(promises);
 	}
 
-	public async getLogCategory(categoryName: string): Promise<SpinalNode | undefined> {
+	public async getLogCategory(categoryName: string): Promise<SpinalNode> {
 		const context = await this.getLogsContext();
 		const categories = await context.getChildren(AUTH_SERVICE_LOG_CATEGORY_RELATION_NAME);
 
 		return categories.find((category) => category.getName().get() === categoryName);
 	}
 
-	public async getEventLog(category: SpinalNode | string, eventLog: string): Promise<SpinalNode | undefined> {
-		let categoryNode: any = category instanceof SpinalNode && category;
+	public async getEventLog(category: SpinalNode | string, eventLog: string): Promise<SpinalNode> {
+		let categoryNode = category instanceof SpinalNode && category;
 		if (!categoryNode) categoryNode = await this.getLogCategory(category as string);
-		if (!categoryNode) throw new Error("Log category not found");
 
 		const relationNames = [AUTH_SERVICE_LOG_USER_EVENT_RELATION_NAME, AUTH_SERVICE_LOG_APPLICATION_EVENT_RELATION_NAME, AUTH_SERVICE_LOG_PLATFORM_EVENT_RELATION_NAME, AUTH_SERVICE_LOG_ADMIN_EVENT_RELATION_NAME];
 
 		const eventLogs = await categoryNode.getChildren(relationNames);
 
-		return eventLogs.find((event: SpinalNode) => event.getName().get() === eventLog);
+		return eventLogs.find((event) => event.getName().get() === eventLog);
 	}
 
-	public async getEventRequestLog(eventLog: SpinalNode | string, eventRequest: string, category: SpinalNode | string): Promise<SpinalNode | undefined> {
-		let eventLogNode: any = eventLog instanceof SpinalNode && eventLog;
+	public async getEventRequestLog(eventLog: SpinalNode | string, eventRequest: string, category: SpinalNode | string) {
+		let eventLogNode = eventLog instanceof SpinalNode && eventLog;
 		if (!eventLogNode) eventLogNode = await this.getEventLog(category, eventLog as string);
-		if (!eventLogNode) throw new Error("Event log not found");
 
 		const eventRequestLogs = await eventLogNode.getChildren([AUTH_SERVICE_LOG_REQUEST_EVENT_RELATION_NAME]);
 
-		return eventRequestLogs.find((event: SpinalNode) => event.getName().get() === eventRequest);
+		return eventRequestLogs.find((event) => event.getName().get() === eventRequest);
 	}
 
-	public async createLog(subjectNode: SpinalNode | undefined, category: string, event: string, action: string, _message: string, details: { changedFields?: string[] } = {}): Promise<void> {
+	public async createLog(_actor: SpinalNode<any>, _category: string, _eventLog: string, _eventrequest: string, message: string): Promise<void> {
 		const context = await this.getLogsContext();
-		if (!context) throw new Error("Logs context not found");
-		const eventRequestLog = await this.getEventRequestLog(event, action, category);
-		if (!eventRequestLog) throw new Error("Event request log not found");
-
-		const subject = subjectNode
-			? {
-					subjectId: subjectNode.getId().get(),
-					subjectName: subjectNode.getName().get(),
-					subjectType: subjectNode.getType().get(),
-			  }
-			: { subjectId: "", subjectName: "", subjectType: "" };
-		const outcome = getOutcome(action);
-		const requestActor = getAuditActor();
-		const actor = requestActor || (outcome === "success" && isAuthenticationEvent(event) && subjectNode
-			? { id: subject.subjectId, name: subject.subjectName, type: categoryActorType(category) }
-			: undefined);
-		const changes = sanitizeChangedFields(details.changedFields);
+		const eventRequestLog = await this.getEventRequestLog(_eventLog, _eventrequest, _category);
 
 		const logNode = new SpinalNode("Log", USER_LOG_TYPE);
 		logNode.info.add_attr({
-			category,
-			event,
-			action,
-			outcome,
 			actor: {
-				actorId: actor?.id || "",
-				actorName: actor?.name || "",
-				actorType: actor?.type || "",
+				actorId: _actor !== undefined ? _actor.getId().get() : "",
+				actorName: _actor !== undefined ? _actor?.getName().get() : "",
 			},
-			subject,
-			changes,
-			message: buildAuditMessage(category, event, subject.subjectName, outcome),
+			message: message,
 			date: Date.now(),
 		});
 
 		await eventRequestLog.addChildInContext(logNode, AUTH_SERVICE_LOG_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context);
-		if (subjectNode) await subjectNode.addChildInContext(logNode, AUTH_SERVICE_LOG_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context);
+
+		if (_actor !== undefined) await _actor.addChildInContext(logNode, AUTH_SERVICE_LOG_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context);
+
 		await this.purgeLogs();
 	}
 
@@ -347,107 +343,78 @@ export class LogsService {
 		return Promise.all(promises).then((logs) => logs.flat());
 	}
 
-	public async deleteLogs(ids: string[]): Promise<number> {
-		const requestedIds = new Set(ids);
+	public async getLogs(): Promise<any[]> {
 		const logs = await this.getAllLogsNodes();
-		const selectedLogs = logs.filter((log) => requestedIds.has(log.getId().get()));
-		for (const log of selectedLogs) {
-			const parents = await log.getParents(AUTH_SERVICE_LOG_RELATION_NAME);
-			const uniqueParents = new Map(parents.map((parent) => [parent.getId().get(), parent]));
-			for (const parent of uniqueParents.values()) {
-				await parent.removeChild(log, AUTH_SERVICE_LOG_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST);
-			}
-		}
-		return selectedLogs.length;
+		const promises = logs.map(async (log) => ({
+			id: log.getId().get(),
+			type: log.getType().get(),
+			name: log.getName().get(),
+			date: log.info.date?.get(),
+			message: log.info.message?.get(),
+			actor: {
+				actorId: log.info.actor?.actorId.get(),
+				actorName: log.info.actor?.actorName.get(),
+			},
+			parentsInfo: await getParents(log),
+		}));
+
+		return Promise.all(promises);
 	}
 
-	public async getLogs(): Promise<ILog[]> {
-		const logs = await this.getAllLogsNodes();
-		return Promise.all(logs.map((log) => this.formatLog(log)));
-	}
-
-	public async getPlatformsLogs(): Promise<ILog[]> {
+	public async getPlatformsLogs(): Promise<any[]> {
 		const context = await PlatformService.getInstance().getContext();
 		const platforms = await context.getChildren(AUTH_SERVICE_PLATFORM_RELATION_NAME);
 		const promises = platforms.map(async (platform) => platform.getChildren(AUTH_SERVICE_LOG_RELATION_NAME));
 
-		const logs = (await Promise.all(promises)).flat();
-		return Promise.all(logs.map((log) => this.formatLog(log)));
-	}
-
-	public async formatLog(log: SpinalNode): Promise<ILog> {
-		const storedSubject = log.info.subject;
-		const storedActor = log.info.actor;
-		const subject = storedSubject
-			? {
-					subjectId: readAttribute(storedSubject.subjectId) || "",
-					subjectName: readAttribute(storedSubject.subjectName) || "",
-					subjectType: readAttribute(storedSubject.subjectType) || "",
-			  }
-			: {
-					subjectId: readAttribute(storedActor?.actorId) || "",
-					subjectName: readAttribute(storedActor?.actorName) || "",
-					subjectType: "",
-			  };
-		const actor = storedSubject
-			? {
-					actorId: readAttribute(storedActor?.actorId) || "",
-					actorName: readAttribute(storedActor?.actorName) || "",
-					actorType: readAttribute(storedActor?.actorType) || "",
-			  }
-			: { actorId: "", actorName: "", actorType: "" };
-		const parentsInfo = await getParents(log);
-		const category = readAttribute(log.info.category) || "";
-		const event = readAttribute(log.info.event) || parentsInfo.Gparent.name;
-		const action = readAttribute(log.info.action) || parentsInfo.parent.name;
-		const storedOutcome = readAttribute(log.info.outcome);
-		const outcome: ILog["outcome"] = storedOutcome === "success" || storedOutcome === "failure" || storedOutcome === "completed" ? storedOutcome : getOutcome(action);
-		const storedChanges = readAttribute<unknown>(log.info.changes);
-
-		return {
-			id: log.getId().get(),
-			type: log.getType().get(),
-			name: log.getName().get(),
-			date: Number(readAttribute(log.info.date) || 0),
-			category,
-			event,
-			action,
-			outcome,
-			message: readAttribute(log.info.message) || buildAuditMessage(category, event, subject.subjectName, outcome),
-			changes: Array.isArray(storedChanges) ? storedChanges.filter((change): change is string => typeof change === "string") : [],
-			actor,
-			subject,
-			parentsInfo,
-		};
+		return Promise.all(promises).then(async (logs) => {
+			const res = [];
+			const logsFlat = logs.flat();
+			for (const log of logsFlat) {
+				res.push({
+					id: log.getId().get(),
+					type: log.getType().get(),
+					name: log.getName().get(),
+					date: log.info.date?.get(),
+					message: log.info.message?.get(),
+					actor: {
+						actorId: log.info.actor?.actorId.get(),
+						actorName: log.info.actor?.actorName.get(),
+					},
+					parentsInfo: await getParents(log),
+				});
+			}
+			return res;
+		});
 	}
 
 	private getLogLimit() {
-		const limit = Number.parseInt(process.env.LIMIT_LOG || "", 10);
-		return Number.isSafeInteger(limit) && limit > 0 ? limit : 3000;
+		let limit = parseInt(process.env.LIMIT_LOG);
+
+		if (isNaN(limit)) limit = 3000;
+
+		return limit;
 	}
 }
 
 async function getParents(realNode: SpinalNode<any>) {
-	const parentsInfo = {
+	var parentsInfo = {
 		parent: { id: "", type: "", name: "" },
 		Gparent: { id: "", type: "", name: "" },
 	};
 
 	const parentsLog = await realNode.getParents(AUTH_SERVICE_LOG_RELATION_NAME);
 	for (const parentLog of parentsLog) {
-		if ([USER_REQUEST_EVENT_LOG_TYPE, ADMIN_REQUEST_EVENT_LOG_TYPE, APPLICATION_REQUEST_EVENT_LOG_TYPE, PLATFORM_REQUEST_EVENT_LOG_TYPE].includes(parentLog.getType().get())) {
+		if (parentLog.getType().get() === "AuthServiceUserRequestEventLog" || parentLog.getType().get() === "AuthServiceAdminRequestEventLog" || parentLog.getType().get() === "AuthServiceApplicationRequestEventLog" || parentLog.getType().get() === "AuthServicePlatformRequestEventLog") {
 			parentsInfo.parent = {
 				id: parentLog.getId().get(),
 				type: parentLog.getType().get(),
 				name: parentLog.getName().get(),
 			};
-			const GparentsLog = await parentLog.getParents(AUTH_SERVICE_LOG_REQUEST_EVENT_RELATION_NAME);
-			const GparentLog = GparentsLog[0];
-			if (!GparentLog) continue;
+			const GparentsLog = await parentLog.getParents("HasRequestEventLog");
 			parentsInfo.Gparent = {
-				id: GparentLog.getId().get(),
-				type: GparentLog.getType().get(),
-				name: GparentLog.getName().get(),
+				id: GparentsLog[0].getId().get(),
+				type: GparentsLog[0].getType().get(),
+				name: GparentsLog[0].getName().get(),
 			};
 		}
 	}
@@ -457,54 +424,7 @@ async function getParents(realNode: SpinalNode<any>) {
 
 // Fonction de comparaison pour trier par date
 function comparerParDate(log1: ILog, log2: ILog) {
-	return log1.date - log2.date;
-}
-
-function readAttribute<T = string>(attribute: { get: () => T } | undefined): T | undefined {
-	return attribute?.get();
-}
-
-export function sanitizeChangedFields(fields: string[] | undefined): string[] {
-	const sensitiveFieldPattern = /(password|secret|token|credential|authorization|cookie|private.?key|api.?key)/i;
-	return Array.from(new Set((fields || []).filter((field) => typeof field === "string" && !sensitiveFieldPattern.test(field))));
-}
-
-function getOutcome(action: string): ILog["outcome"] {
-	if (/(not[\s_-]*valid|invalid|fail|error)/i.test(action)) return "failure";
-	if (/valid|success/i.test(action)) return "success";
-	return "completed";
-}
-
-function isAuthenticationEvent(event: string): boolean {
-	return event === EVENTS_NAMES.CONNECTION || event === EVENTS_NAMES.REGISTER;
-}
-
-function categoryActorType(category: string): "user" | "administrator" | "application" | "platform" {
-	if (category === ADMIN_LOG_CATEGORY_NAME) return "administrator";
-	if (category === APPLICATION_LOG_CATEGORY_NAME) return "application";
-	if (category === PLATFORM_LOG_CATEGORY_NAME) return "platform";
-	return "user";
-}
-
-function buildAuditMessage(category: string, event: string, subjectName: string, outcome: ILog["outcome"]): string {
-	const resource = category === USER_LOG_CATEGORY_NAME
-		? "User"
-		: category === APPLICATION_LOG_CATEGORY_NAME
-			? "Application"
-			: category === PLATFORM_LOG_CATEGORY_NAME
-				? "Platform"
-				: category === ADMIN_LOG_CATEGORY_NAME
-					? "Administrator"
-					: "Resource";
-	const operation = event === EVENTS_NAMES.CONNECTION
-		? "authentication"
-		: event === EVENTS_NAMES.REGISTER
-			? "registration"
-			: event === EVENTS_NAMES.PUSH_DATA
-				? "data push"
-				: event === EVENTS_NAMES.UPDATE_TOKEN
-					? "token update"
-					: event.toLowerCase();
-	const result = outcome === "success" ? "succeeded" : outcome === "failure" ? "failed" : "completed";
-	return `${resource} ${operation} ${result}${subjectName ? `: ${subjectName}` : ""}.`;
+	let dateLog1 = parseInt(log1.date);
+	let dateLog2 = parseInt(log2.date);
+	return dateLog1 - dateLog2;
 }

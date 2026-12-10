@@ -28,16 +28,13 @@ import { SpinalContext, SpinalNode } from "spinal-env-viewer-graph-service";
 
 import { OperationError } from "../../utilities/operation-error";
 import { HttpStatusCode } from "../../utilities/http-status-code";
-import { IApplication, IApplicationCreationParams, IApplicationCreationResult, IApplicationSecretRotationResult, IApplicationUpdateParams, IApplicationLoginParams, IApplicationLogs } from "./application.model";
+import { IApplication, IApplicationCreationParams, IApplicationUpdateParams, IApplicationLoginParams, IApplicationLogs } from "./application.model";
 import { IApplicationToken } from "../tokens/token.model";
 import SpinalMiddleware from "../../spinalMiddleware";
 import { LogsService } from "../logs/logService";
 import { PlatformService } from "../platform/platformServices";
 import { TokensService } from "../tokens/tokenService";
 import { updateProfileRelations } from "../platform/profileRelations";
-import { generateClientId, generateClientSecret } from "../../security/generatedCredentials";
-import { requirePlatformProfile } from "../../security/platformProfileAccess";
-const bcrypt = require("bcrypt");
 
 export class ApplicationService {
 	public context: SpinalContext;
@@ -65,17 +62,15 @@ export class ApplicationService {
 		return graph.addContext(context);
 	}
 
-	public async createApplication(applicationCreationParams: IApplicationCreationParams): Promise<IApplicationCreationResult> {
+	public async createApplication(applicationCreationParams: IApplicationCreationParams): Promise<IApplication> {
 		this._assertApplicationPayload(applicationCreationParams);
-		const clientId = generateClientId();
-		const clientSecret = generateClientSecret();
-		await this._assertApplicationClientIdUniqueness(clientId);
+		await this._assertApplicationClientIdUniqueness(applicationCreationParams.clientId);
 
 		const context = await this.getApplicationListContext();
 
 		const applicationObject = {
-			clientId,
-			clientSecret: await bcrypt.hash(clientSecret, 10),
+			clientId: applicationCreationParams.clientId,
+			clientSecret: applicationCreationParams.clientSecret,
 			redirectUri: applicationCreationParams.redirectUri || "",
 			grant_types: applicationCreationParams.grant_types || [],
 		};
@@ -85,23 +80,20 @@ export class ApplicationService {
 
 		const res = await context.addChildInContext(application, AUTH_SERVICE_APPLICATION_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context);
 
-		const created = await this._addAppProfileToApplication(res, applicationCreationParams.platformList, Object.keys(applicationCreationParams));
-		return { ...created, clientSecret };
+		return this._addAppProfileToApplication(res, applicationCreationParams.platformList);
 	}
 
-	public async login(applicationLoginParams: IApplicationLoginParams, platformId?: string): Promise<IApplicationToken> {
+	public async login(applicationLoginParams: IApplicationLoginParams): Promise<IApplicationToken> {
 		const app = await this.findApplicationByClientId(applicationLoginParams.clientId);
-		const storedSecret = app?.info?.clientSecret?.get();
 
-		if (!app || !(await this._verifyClientSecret(applicationLoginParams.clientSecret, storedSecret))) {
+		if (!app || applicationLoginParams.clientSecret !== app.info?.clientSecret?.get()) {
 			await LogsService.getInstance().createLog(undefined, APPLICATION_LOG_CATEGORY_NAME, EVENTS_NAMES.CONNECTION, EVENTS_REQUEST_NAMES.LOGIN_NOT_VALID, "Login Not Valid Unknown Client Id && Client Secret ");
 			throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
 		}
-		if (!storedSecret.startsWith("$2")) app.info.clientSecret.set(await bcrypt.hash(applicationLoginParams.clientSecret, 10));
 
 		const platforms = await this._getApplicationPlatforms(app);
-		const platformList = requirePlatformProfile(this._formatPlatForms(platforms), platformId);
-		const tokenNode = await TokensService.getInstance().createToken(app, { applicationId: app.getId().get(), applicationName: app.getName().get() }, platformList, "application");
+		const platformList = this._formatPlatForms(platforms);
+		const tokenNode = await TokensService.getInstance().createToken(app, { applicationId: app.getId().get() }, platformList, "application");
 
 		await LogsService.getInstance().createLog(app, APPLICATION_LOG_CATEGORY_NAME, EVENTS_NAMES.CONNECTION, EVENTS_REQUEST_NAMES.LOGIN_VALID, EVENTS_REQUEST_NAMES.LOGIN_VALID);
 		return {
@@ -155,8 +147,11 @@ export class ApplicationService {
 		}
 
 		this._assertApplicationPayload(requestBody, true);
-		const changedFields = Object.keys(requestBody);
-		const keys = ["name", "appType", "redirectUri", "grant_types"];
+		if (requestBody.clientId && requestBody.clientId !== app.info.clientId?.get()) {
+			await this._assertApplicationClientIdUniqueness(requestBody.clientId, app.getId().get());
+		}
+
+		const keys = ["name", "clientId", "clientSecret", "appType", "redirectUri", "grant_types"];
 
 		for (const key of keys) {
 			if (requestBody[key] !== undefined && app.info[key] !== undefined) {
@@ -171,18 +166,8 @@ export class ApplicationService {
 
 		const platformList = await this._getApplicationPlatforms(app);
 
-		await LogsService.getInstance().createLog(app, APPLICATION_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, EVENTS_REQUEST_NAMES.EDIT_VALID, { changedFields });
+		await LogsService.getInstance().createLog(app, APPLICATION_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, EVENTS_REQUEST_NAMES.EDIT_VALID);
 		return this._formatApplication(app, platformList);
-	}
-
-	public async rotateClientSecret(applicationId: string): Promise<IApplicationSecretRotationResult> {
-		const [app] = await this.getApplicationNodes(applicationId);
-		if (!app) throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
-
-		const clientSecret = generateClientSecret();
-		app.info.clientSecret.set(await bcrypt.hash(clientSecret, 10));
-		await LogsService.getInstance().createLog(app, APPLICATION_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, "client secret rotated", { changedFields: ["clientSecret"] });
-		return { clientId: app.info.clientId.get(), clientSecret };
 	}
 
 	public async deleteApplication(applicationId: string): Promise<void> {
@@ -209,7 +194,18 @@ export class ApplicationService {
 		if (!platform) throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
 
 		const logs = await platform.getChildren(AUTH_SERVICE_LOG_RELATION_NAME);
-		return Promise.all(logs.map((log) => LogsService.getInstance().formatLog(log)));
+
+		return logs.map((log) => ({
+			id: log.getId().get(),
+			type: log.getType().get(),
+			name: log.getName().get(),
+			date: log.info.date.get(),
+			message: log.info.message.get(),
+			actor: {
+				actorId: log.info.actor.actorId.get(),
+				actorName: log.info.actor.actorName.get(),
+			},
+		}));
 	}
 
 	public async getApplicationNodes(id?: string): Promise<SpinalNode[]> {
@@ -232,7 +228,7 @@ export class ApplicationService {
 		return Promise.all(promises);
 	}
 
-	private _addAppProfileToApplication(application: SpinalNode, platformList: any[] = [], changedFields: string[] = []) {
+	private _addAppProfileToApplication(application: SpinalNode, platformList: any[] = []) {
 		const promises = platformList.map(async (platform) => {
 			const pro = await this.getProfile(platform.platformId, platform.appProfile.appProfileId);
 			return application.addChild(pro, AUTH_SERVICE_APP_PROFILE_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST);
@@ -240,11 +236,11 @@ export class ApplicationService {
 
 		return Promise.all(promises)
 			.then(async () => {
-				await LogsService.getInstance().createLog(application, APPLICATION_LOG_CATEGORY_NAME, EVENTS_NAMES.CREATE, EVENTS_REQUEST_NAMES.CREATE_VALID, EVENTS_REQUEST_NAMES.CREATE_VALID, { changedFields });
+				await LogsService.getInstance().createLog(application, APPLICATION_LOG_CATEGORY_NAME, EVENTS_NAMES.CREATE, EVENTS_REQUEST_NAMES.CREATE_VALID, EVENTS_REQUEST_NAMES.CREATE_VALID);
 				return this._formatApplication(application);
 			})
 			.catch(async (err) => {
-				await LogsService.getInstance().createLog(application, APPLICATION_LOG_CATEGORY_NAME, EVENTS_NAMES.CREATE, EVENTS_REQUEST_NAMES.CREATE_NOT_VALID, EVENTS_REQUEST_NAMES.CREATE_NOT_VALID, { changedFields });
+				await LogsService.getInstance().createLog(application, APPLICATION_LOG_CATEGORY_NAME, EVENTS_NAMES.CREATE, EVENTS_REQUEST_NAMES.CREATE_NOT_VALID, EVENTS_REQUEST_NAMES.CREATE_NOT_VALID);
 				throw new OperationError("NOT_CREATED", HttpStatusCode.BAD_REQUEST);
 			});
 	}
@@ -271,6 +267,7 @@ export class ApplicationService {
 			redirectUri: application.info.redirectUri?.get() || "",
 			grant_types: application.info.grant_types?.get() || [],
 			clientId: application.info.clientId.get(),
+			clientSecret: application.info.clientSecret.get(),
 			...(platformList && { platformList: this._formatPlatForms(platformList) as any }),
 		};
 	}
@@ -289,13 +286,21 @@ export class ApplicationService {
 	}
 
 	private _assertApplicationPayload(payload: IApplicationCreationParams | IApplicationUpdateParams, isUpdate: boolean = false): void {
-		const allowedFields = new Set(["name", "appType", "redirectUri", "grant_types", "platformList"]);
-		const unknownField = Object.keys(payload).find((key) => !allowedFields.has(key));
-		if (unknownField) throw new OperationError(`UNKNOWN_APPLICATION_FIELD:${unknownField}`, HttpStatusCode.BAD_REQUEST);
-
 		if (!isUpdate || payload.name !== undefined) {
 			if (typeof payload.name !== "string" || payload.name.trim().length === 0) {
 				throw new OperationError("INVALID_APPLICATION_NAME", HttpStatusCode.BAD_REQUEST);
+			}
+		}
+
+		if (!isUpdate || payload.clientId !== undefined) {
+			if (typeof payload.clientId !== "string" || payload.clientId.trim().length === 0) {
+				throw new OperationError("INVALID_CLIENT_ID", HttpStatusCode.BAD_REQUEST);
+			}
+		}
+
+		if (!isUpdate || payload.clientSecret !== undefined) {
+			if (typeof payload.clientSecret !== "string" || payload.clientSecret.trim().length === 0) {
+				throw new OperationError("INVALID_CLIENT_SECRET", HttpStatusCode.BAD_REQUEST);
 			}
 		}
 
@@ -315,12 +320,6 @@ export class ApplicationService {
 			const isValid = payload.grant_types.every((grant) => typeof grant === "string" && grant.trim().length > 0);
 			if (!isValid) throw new OperationError("INVALID_GRANT_TYPES", HttpStatusCode.BAD_REQUEST);
 		}
-	}
-
-	private async _verifyClientSecret(candidate: string, stored: string): Promise<boolean> {
-		if (!stored || typeof candidate !== "string") return false;
-		if (stored.startsWith("$2")) return bcrypt.compare(candidate, stored);
-		return candidate === stored; // Compatibility with credentials created before hashes were introduced.
 	}
 
 	private async _assertApplicationClientIdUniqueness(clientId: string, currentAppId?: string): Promise<void> {

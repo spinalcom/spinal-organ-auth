@@ -31,7 +31,7 @@ import * as https from "https";
 import * as fs from "fs";
 import * as path from "path";
 
-import config, { getCorsAllowedOrigins } from "./config";
+import config from "./config";
 import { RegisterRoutes } from "./routes";
 import { ValidateError } from "tsoa";
 import { AuthError } from "./security/AuthError";
@@ -41,11 +41,8 @@ import { registerOAuthRoutes } from "./SSO/oauth/routes";
 import { RegisterOpenIdRoutes } from "./SSO/openid/routes";
 import { registerRedirectToBosRoute } from "./SSO/redirect/routes";
 import { initSwagger } from "./initSwagger";
-import { auditContextMiddleware } from "./routes/logs/auditContext";
 import { buildApiErrorResponse, getErrorStatus } from "./utilities/apiErrorResponse";
 import { OperationError } from "./utilities/operation-error";
-import { getAuthCookieOptions } from "./security/authCookie";
-import { derivePlatformEndpoints } from "./routes/platform/platformPayloadValidation";
 
 // const jsonFile = require("../build/swagger.json");
 // var history = require("connect-history-api-fallback");
@@ -55,44 +52,17 @@ function Server(): express.Express {
 	const authorizationPagePath = path.resolve(__dirname, "../authorizationPage");
 
 	const app: any = express();
-	const secureCookies = Boolean(getAuthCookieOptions().secure);
-	const sessionSecret = process.env.TOKEN_SECRET;
-	if (!sessionSecret) throw new Error("MISSING_TOKEN_SECRET");
-	if (secureCookies) app.set("trust proxy", 1);
 
 	app.set("view engine", "ejs");
 
 	// enable files upload
-	app.use(auditContextMiddleware);
 	app.use(fileUpload({ createParentPath: true }));
 	app.use(morgan("tiny"));
-	const allowedOrigins = getCorsAllowedOrigins();
-	app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : "*", credentials: true }));
+	app.use(cors());
 	app.disable("x-powered-by");
 	app.use(express.json());
 	app.use(express.urlencoded({ extended: true }));
-	app.use("/platforms", (req, res, next) => {
-		if (req.method !== "POST" || req.path !== "/" || !req.body || Array.isArray(req.body) || typeof req.body.url !== "string") return next();
-		try {
-			Object.assign(req.body, derivePlatformEndpoints(req.body.url));
-		} catch (error) {
-			return next(error);
-		}
-		return next();
-	});
-	app.use(
-		session({
-			secret: sessionSecret,
-			resave: false,
-			saveUninitialized: false,
-			cookie: {
-				httpOnly: true,
-				secure: secureCookies,
-				sameSite: "lax",
-				maxAge: 60 * 60 * 1000,
-			},
-		}),
-	);
+	app.use(session({ secret: "sessionSecret", resave: true, saveUninitialized: true, cookie: { secure: false, maxAge: 60000 } }));
 	app.use(passport.initialize());
 	app.use(passport.session());
 

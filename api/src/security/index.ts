@@ -30,9 +30,6 @@ import { UserService } from "../routes/authUser/userService";
 import { SCOPES } from "../constant";
 import { AuthServerModel } from "../SSO/oauth/AuthServerModel";
 import { InsufficientScopeError, InvalidTokenError, Token } from "@node-oauth/oauth2-server";
-import { getCorsAllowedOrigins } from "../config";
-import { getAuthCookie } from "./authCookie";
-import { setAuditActorFromToken } from "../routes/logs/auditContext";
 
 export async function expressAuthentication(request: express.Request, securityName: string, scopes?: string[]): Promise<any> {
 	try {
@@ -44,8 +41,7 @@ export async function expressAuthentication(request: express.Request, securityNa
 
 		if (!token) throw new Error("No token provided");
 
-		const { decoded, tokenInfo, isPlatformToken, platformInfo } = await verifyToken(token);
-		setAuditActorFromToken(decoded, isPlatformToken ? platformInfo : tokenInfo, isPlatformToken);
+		const { decoded, tokenInfo, isPlatformToken } = await verifyToken(token);
 
 		if (isPlatformToken) return tokenInfo;
 
@@ -69,27 +65,7 @@ export function getToken(request: express.Request): string {
 		if (token) return token;
 	}
 
-	const requestToken = request.body?.tokenParam || request.body?.token || request.query?.token || request.headers["x-access-token"];
-	if (requestToken) return requestToken;
-
-	const origin = request.headers.origin;
-	if (origin && !isTrustedCookieOrigin(request, origin)) return undefined;
-
-	return getAuthCookie(request.headers.cookie);
-}
-
-function isTrustedCookieOrigin(request: express.Request, origin: string): boolean {
-	if (getCorsAllowedOrigins().includes(origin)) return true;
-
-	const host = request.get?.("host") || request.headers.host;
-	if (!host) return false;
-
-	const originWithoutProtocol = origin.replace(/^https?:\/\//, "");
-	return originWithoutProtocol === host;
-
-	// const forwardedProtocol = request.headers["x-forwarded-proto"];
-	// const protocol = request.protocol || (typeof forwardedProtocol === "string" ? forwardedProtocol.split(",")[0].trim() : request.secure ? "https" : "http");
-	// return origin === `${protocol}://${host}`;
+	return request.body?.tokenParam || request.body?.token || request.query?.token || request.headers["x-access-token"];
 }
 
 export async function verifyToken(token: string): Promise<any> {
@@ -97,17 +73,15 @@ export async function verifyToken(token: string): Promise<any> {
 	const decoded = await tokenIstance.decodeToken(token); // verify token structure
 	const tokenInfo = await tokenIstance.getTokenInfo(token); // verify token in graph
 	let isPlatformToken = false;
-	let platformInfo;
 
 	if (!tokenInfo) {
 		const tokenPlat = await tokenIstance.checkIfItsPlatformToken(token);
 		if (!tokenPlat) throw new AuthError(HttpStatusCode.UNAUTHORIZED, "Invalid token: access token has expired");
 
 		isPlatformToken = true;
-		platformInfo = tokenPlat;
 	}
 
-	return { decoded, tokenInfo, isPlatformToken, platformInfo };
+	return { decoded, tokenInfo, isPlatformToken };
 }
 
 type ITokenWithScopes = Token & { scope?: string | string[]; scopes?: string | string[]; user?: { scope?: string | string[]; scopes?: string | string[] } };

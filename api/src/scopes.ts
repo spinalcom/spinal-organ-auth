@@ -21,7 +21,6 @@ export enum SCOPES {
 	loginServersUpdate = "loginservers:update",
 	loginServersDelete = "loginservers:delete",
 	logsRead = "logs:read",
-	logsDelete = "logs:delete",
 	logsPlatformsRead = "logs:platforms:read",
 	notificationsCreate = "notifications:create",
 	organsCreate = "organs:create",

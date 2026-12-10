@@ -22,8 +22,6 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { ILog } from "../logs/log.model";
-
 /**
  *
  *
@@ -36,6 +34,7 @@ export interface IApplication {
 	name: string;
 	appType: string;
 	clientId: string;
+	clientSecret: string;
 	platformList?: {
 		platformId: string;
 		platformName?: string;
@@ -55,6 +54,8 @@ export interface IApplication {
  */
 export interface IApplicationCreationParams {
 	name: string;
+	clientId: string;
+	clientSecret: string;
 	appType?: string;
 	redirectUri?: string;
 	grant_types?: string[];
@@ -68,16 +69,6 @@ export interface IApplicationCreationParams {
 	}[];
 }
 
-export interface IApplicationCreationResult extends IApplication {
-	/** Returned only once by POST /applications. */
-	clientSecret: string;
-}
-
-export interface IApplicationSecretRotationResult {
-	clientId: string;
-	clientSecret: string;
-}
-
 /**
  *
  *
@@ -86,6 +77,8 @@ export interface IApplicationSecretRotationResult {
  */
 export interface IApplicationUpdateParams {
 	name?: string;
+	clientId?: string;
+	clientSecret?: string;
 	appType?: string;
 	redirectUri?: string;
 	platformList?: {
@@ -110,4 +103,14 @@ export interface IApplicationLoginParams {
 	clientId: string;
 	clientSecret: string;
 }
-export interface IApplicationLogs extends ILog {}
+export interface IApplicationLogs {
+	id: string;
+	name: string;
+	type: string;
+	date: string;
+	message: string;
+	actor: {
+		actorId: string;
+		actorName: string;
+	};
+}

@@ -26,7 +26,7 @@ import { USER_LIST, AUTH_SERVICE_USER_RELATION_NAME, USER_TYPE, AUTH_SERVICE_REL
 import { SpinalContext, SpinalNode } from "spinal-env-viewer-graph-service";
 import { OperationError } from "../../utilities/operation-error";
 import { HttpStatusCode } from "../../utilities/http-status-code";
-import { IUser, IUserCreationParams, IUserCreationResult, IUserPasswordResetResult, IUserUpdateParams, IAuthAdminUpdateParams, IUserLoginParams, IUserType, IUserLogs, IUpdateUserPassword } from "./user.model";
+import { IUser, IUserCreationParams, IUserUpdateParams, IAuthAdminUpdateParams, IUserLoginParams, IUserType, IUserLogs, IUpdateUserPassword } from "./user.model";
 import { IUserToken } from "../tokens/token.model";
 import SpinalMiddleware from "../../spinalMiddleware";
 import { LogsService } from "../logs/logService";
@@ -35,14 +35,6 @@ import { PlatformService } from "../platform/platformServices";
 import { TokensService } from "../tokens/tokenService";
 import { updateProfileRelations } from "../platform/profileRelations";
 import { getUserScopes } from "../../scopes";
-import { getPasswordPolicyError } from "./passwordPolicy";
-import { getLoginSecurityConfig, LoginAttemptState, normalizeLoginAttemptState, registerFailedLogin } from "./loginAttemptPolicy";
-import { validateUserCreationPayload, validateUserUpdatePayload } from "./userPayloadValidation";
-import { generateInitialPassword } from "../../security/generatedCredentials";
-import { applyAuthAdminPassword } from "../../security/authAdminPassword";
-import { requirePlatformProfile } from "../../security/platformProfileAccess";
-
-type ValidatedUserCreationParams = IUserCreationParams & { password: string; mustChangePassword: boolean };
 
 type UserPlatformDetails = {
 	platformId: string;
@@ -61,6 +53,7 @@ type UserPlatformDetails = {
  */
 export class UserService {
 	public context!: SpinalContext;
+	private readonly MIN_PASSWORD_LENGTH = 8;
 
 	static instance: UserService;
 
@@ -89,36 +82,29 @@ export class UserService {
 		return graph.addContext(context);
 	}
 
-	public async createUser(userCreationParams: IUserCreationParams): Promise<IUserCreationResult> {
-		userCreationParams = validateUserCreationPayload(userCreationParams);
-		const initialPassword = generateInitialPassword();
-		this._assertPasswordCoherence(initialPassword, userCreationParams.userName);
-		const creationParams: ValidatedUserCreationParams = { ...userCreationParams, password: initialPassword, mustChangePassword: true };
+	public async createUser(userCreationParams: IUserCreationParams): Promise<IUser> {
+		this._assertPasswordCoherence(userCreationParams.password, "password");
 
 		const [user] = await this.getUserNodes(userCreationParams.userName);
 
 		if (user || (userCreationParams.userType === AUTH_ADMIN_NAME && userCreationParams.userName === AUTH_ADMIN_NAME)) {
-			await LogsService.getInstance().createLog(user, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.CREATE, EVENTS_REQUEST_NAMES.CREATE_NOT_VALID, "create a new user with this userName", { changedFields: ["userName"] });
+			await LogsService.getInstance().createLog(user, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.CREATE, EVENTS_REQUEST_NAMES.CREATE_NOT_VALID, "create a new user with this userName");
 			throw new OperationError("USERNAME_IS_ALREADY_USED", HttpStatusCode.FORBIDDEN);
 		}
 
-		const profiles: SpinalNode[] = [];
+		const userNode = await this.createUserNode(userCreationParams);
+
 		for (const platform of userCreationParams.platformList || []) {
+			if (!platform.platformId || !platform.userProfile?.userProfileId) continue;
 			const pro = await this.getProfile(platform.platformId, platform.userProfile.userProfileId);
-			if (!pro) throw new OperationError("INVALID_PLATFORM_PROFILE", HttpStatusCode.BAD_REQUEST);
-			profiles.push(pro);
+			await userNode.addChild(pro, AUTH_SERVICE_USER_PROFILE_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST);
 		}
 
-		const userNode = await this.createUserNode(creationParams);
-		for (const profile of profiles) {
-			await userNode.addChild(profile, AUTH_SERVICE_USER_PROFILE_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST);
-		}
-
-		await LogsService.getInstance().createLog(userNode, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.CREATE, EVENTS_REQUEST_NAMES.CREATE_VALID, EVENTS_REQUEST_NAMES.CREATE_VALID, { changedFields: Object.keys(creationParams) });
-		return { ...this._formatUser(userNode), initialPassword };
+		await LogsService.getInstance().createLog(userNode, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.CREATE, EVENTS_REQUEST_NAMES.CREATE_VALID, EVENTS_REQUEST_NAMES.CREATE_VALID);
+		return this._formatUser(userNode);
 	}
 
-	public async createUserNode(userCreationParams: ValidatedUserCreationParams) {
+	public async createUserNode(userCreationParams: IUserCreationParams) {
 		const context = await this.getUserListContext();
 		const userNode = new SpinalNode(userCreationParams.userName, USER_TYPE);
 
@@ -129,32 +115,20 @@ export class UserService {
 		return context.addChildInContext(userNode, AUTH_SERVICE_USER_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context);
 	}
 
-	public async getUserByCredentials(userName: string, password: string, isAuthAdmin: boolean = false, trackLoginFailures: boolean = false, reportLockedAccount: boolean = false): Promise<SpinalNode | null> {
+	public async getUserByCredentials(userName: string, password: string, isAuthAdmin: boolean = false): Promise<SpinalNode | null> {
 		const user = await this._findUserByUserName(userName, isAuthAdmin);
 
 		if (!user) return null;
 
 		const valid = await bcrypt.compare(password, user.info.password.get());
-		if (!trackLoginFailures) return valid ? user : null;
 
-		const now = Date.now();
-		const loginAttemptState = normalizeLoginAttemptState(this._getLoginAttemptState(user), now);
-		if (loginAttemptState.lockedUntil > now) {
-			if (valid && reportLockedAccount) throw new OperationError("ACCOUNT_LOCKED", HttpStatusCode.LOCKED);
-			return null;
-		}
+		if (!valid) return null;
 
-		if (!valid) {
-			this._setLoginAttemptState(user, registerFailedLogin(loginAttemptState, getLoginSecurityConfig(), now));
-			return null;
-		}
-
-		this._resetLoginAttemptState(user);
 		return user;
 	}
 
 	public async login(userLoginParams: IUserLoginParams, platformId?: string): Promise<IUserToken> {
-		const user = await this.getUserByCredentials(userLoginParams.userName, userLoginParams.password, false, true, true);
+		const user = await this.getUserByCredentials(userLoginParams.userName, userLoginParams.password);
 
 		if (!user) {
 			await LogsService.getInstance().createLog(undefined as any, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.CONNECTION, EVENTS_REQUEST_NAMES.USER_NOT_VALID, EVENTS_REQUEST_NAMES.USER_NOT_VALID);
@@ -162,7 +136,7 @@ export class UserService {
 		}
 
 		const scopes = getUserScopes();
-		const platformList = requirePlatformProfile(await this.getUserPlatformList(user, platformId), platformId);
+		const platformList = await this.getUserPlatformList(user, platformId);
 		const tokenData = await this._generateTokenData(platformList, user, platformId || "");
 
 		const tokenNode = await TokensService.getInstance().createToken(user, tokenData, platformList, "user", scopes);
@@ -172,10 +146,14 @@ export class UserService {
 	}
 
 	public async loginAuthAdmin(userLoginParams: IUserLoginParams): Promise<IUserToken> {
-		const user = await this.getUserByCredentials(userLoginParams.userName, userLoginParams.password, true, true, true);
+		const user = await this._findUserByUserName(userLoginParams.userName, true);
 
-		if (!user) {
-			await LogsService.getInstance().createLog(undefined as any, ADMIN_LOG_CATEGORY_NAME, EVENTS_NAMES.CONNECTION, EVENTS_REQUEST_NAMES.CONNECTION_NOT_VALID, " Unknown AuthAdmin Password");
+		if (!user) throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
+
+		const valid = await bcrypt.compare(userLoginParams.password, user.info.password.get());
+
+		if (!valid) {
+			await LogsService.getInstance().createLog(user, ADMIN_LOG_CATEGORY_NAME, EVENTS_NAMES.CONNECTION, EVENTS_REQUEST_NAMES.CONNECTION_NOT_VALID, " Unknown AuthAdmin Password");
 			throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
 		}
 
@@ -207,7 +185,7 @@ export class UserService {
 
 	public async getUsers(): Promise<IUser[]> {
 		try {
-			const users = (await this.getUserNodes()).filter((user) => user.info.userName?.get() !== AUTH_ADMIN_NAME);
+			const users = await this.getUserNodes();
 			const promises = users.map(async (user) => {
 				const platforms = await this._getUserPlatforms(user);
 				return this._formatUser(user, platforms);
@@ -231,7 +209,7 @@ export class UserService {
 
 	public async getUserInfoByToken(token: string) {
 		try {
-			const decoded = await TokensService.getInstance().verifyToken(token, undefined, "user");
+			const decoded = await TokensService.getInstance().verifyToken(token, "user");
 			const userInfo = decoded.userInfo;
 			if (userInfo) return userInfo;
 		} catch (error) {}
@@ -240,35 +218,34 @@ export class UserService {
 	}
 
 	public async updateUser(userId: string, requestBody: IUserUpdateParams): Promise<IUser> {
-		requestBody = validateUserUpdatePayload(requestBody);
 		const users = await this.getUserNodes();
 		const user = users.find((user) => user.getId().get() === userId);
 
 		if (!user) {
-			await LogsService.getInstance().createLog(undefined, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_NOT_VALID, EVENTS_REQUEST_NAMES.EDIT_NOT_VALID, { changedFields: Object.keys(requestBody) });
+			await LogsService.getInstance().createLog(user as any, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_NOT_VALID, EVENTS_REQUEST_NAMES.EDIT_NOT_VALID);
 			throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
 		}
 
-		const { userName } = user.info.get();
+		const { userName, id } = user.info.get();
 
 		if (userName === AUTH_ADMIN_NAME) {
 			await LogsService.getInstance().createLog(user, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_NOT_VALID, "modify this user with a username that is not authorized");
 			throw new OperationError("UNAUTHORIZED ROLE", HttpStatusCode.FORBIDDEN);
 		}
 
-		const duplicateUserName = requestBody.userName && requestBody.userName !== userName && users.some((candidate) => candidate.getId().get() !== userId && candidate.info.userName?.get() === requestBody.userName);
-		if (duplicateUserName) {
+		if (id !== userId && userName === requestBody.userName) {
 			await LogsService.getInstance().createLog(user, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_NOT_VALID, "modify this user with a username that already exists");
 			throw new OperationError("USERNAME_IS_ALREADY_USED", HttpStatusCode.FORBIDDEN);
 		}
+
+		this._assertUserUpdatePayload(requestBody);
 
 		const keys: (keyof IUserUpdateParams)[] = ["userName", "userType", "email", "telephone", "info"];
 
 		for (const key of keys) {
 			const value = requestBody[key];
 			if (value !== undefined && value !== null) {
-				if (user.info[key]?.set) user.info[key].set(value);
-				else user.info.add_attr(key, value);
+				user.info[key].set(value);
 				if (key === "userName") user.info.name.set(value);
 			}
 		}
@@ -279,14 +256,14 @@ export class UserService {
 		}
 
 		const oldUserProfileList = await user.getChildren(AUTH_SERVICE_USER_PROFILE_RELATION_NAME);
-		if (requestBody.platformList !== undefined) {
-			const graph = await SpinalMiddleware.getInstance().getGraph();
-			await updateProfileRelations(graph, user, oldUserProfileList, requestBody.platformList, AUTH_SERVICE_USER_PROFILE_RELATION_NAME, (platform) => platform.userProfile.userProfileAdminId || "");
-		}
+		const newUserPlatformList = requestBody.platformList || [];
+
+		const graph = await SpinalMiddleware.getInstance().getGraph();
+		await updateProfileRelations(graph, user, oldUserProfileList, newUserPlatformList, AUTH_SERVICE_USER_PROFILE_RELATION_NAME, (platform) => platform.userProfile.userProfileAdminId || "");
 
 		const platformList = await this._getUserPlatforms(user);
 
-		await LogsService.getInstance().createLog(user, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, EVENTS_REQUEST_NAMES.EDIT_VALID, { changedFields: Object.keys(requestBody) });
+		await LogsService.getInstance().createLog(user, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, EVENTS_REQUEST_NAMES.EDIT_VALID);
 		return this._formatUser(user, platformList);
 	}
 
@@ -294,7 +271,7 @@ export class UserService {
 	 * updateUserPassword
 	 */
 	public async updateUserPassword(userName: string, requestBody: IUpdateUserPassword) {
-		this._assertPasswordCoherence(requestBody.newPassword, userName);
+		this._assertPasswordCoherence(requestBody.newPassword, "newPassword");
 
 		const itsComeFromAuthAdmin = Boolean(requestBody.authAdminPassword);
 		let userFound: SpinalNode | null | undefined;
@@ -312,32 +289,11 @@ export class UserService {
 
 		const newPassword = await bcrypt.hash(requestBody.newPassword, 10);
 		userFound.info.password.set(newPassword);
-		this._resetLoginAttemptState(userFound);
 
 		if (userFound.info.mustChangePassword) userFound.info.mustChangePassword.set(itsComeFromAuthAdmin);
 		else userFound.info.add_attr("mustChangePassword", itsComeFromAuthAdmin);
 
-		await LogsService.getInstance().createLog(userFound, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, "password changed", { changedFields: ["password", "mustChangePassword"] });
 		return this._formatUser(userFound);
-	}
-
-	public async resetUserPassword(userId: string): Promise<IUserPasswordResetResult> {
-		const users = await this.getUserNodes();
-		const user = users.find((candidate) => candidate.getId().get() === userId);
-		if (!user || user.info.userName?.get() === AUTH_ADMIN_NAME) {
-			throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
-		}
-
-		const userName = user.info.userName.get();
-		const temporaryPassword = generateInitialPassword();
-		this._assertPasswordCoherence(temporaryPassword, userName);
-		user.info.password.set(await bcrypt.hash(temporaryPassword, 10));
-		this._resetLoginAttemptState(user);
-		if (user.info.mustChangePassword) user.info.mustChangePassword.set(true);
-		else user.info.add_attr("mustChangePassword", true);
-
-		await LogsService.getInstance().createLog(user, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, "temporary password generated", { changedFields: ["password", "mustChangePassword"] });
-		return { userName, temporaryPassword };
 	}
 
 	public async deleteUser(userId: string): Promise<void> {
@@ -351,7 +307,6 @@ export class UserService {
 	async createAuthAdmin(): Promise<IUser> {
 		try {
 			const password = this.getAuthPassword();
-			this._assertPasswordCoherence(password, AUTH_ADMIN_NAME);
 			const hash = await bcrypt.hash(password, 10);
 
 			const authAdminNode = new SpinalNode(AUTH_ADMIN_NAME, USER_TYPE);
@@ -362,8 +317,6 @@ export class UserService {
 				telephone: "",
 				info: "",
 				mustChangePassword: false,
-				failedLoginAttempts: 0,
-				lockedUntil: 0,
 				userType: IUserType.authAdmin,
 				scope: [SCOPES.authAdmin],
 			});
@@ -371,7 +324,7 @@ export class UserService {
 			const context = await this.getUserListContext();
 			await context.addChildInContext(authAdminNode, AUTH_SERVICE_USER_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context);
 
-			await LogsService.getInstance().createLog(authAdminNode, ADMIN_LOG_CATEGORY_NAME, EVENTS_NAMES.CREATE, EVENTS_REQUEST_NAMES.CREATE_VALID, EVENTS_REQUEST_NAMES.CREATE_VALID, { changedFields: ["userName", "password"] });
+			await LogsService.getInstance().createLog(authAdminNode, ADMIN_LOG_CATEGORY_NAME, EVENTS_NAMES.CREATE, EVENTS_REQUEST_NAMES.CREATE_VALID, EVENTS_REQUEST_NAMES.CREATE_VALID);
 			return authAdminNode.info.get();
 		} catch (error) {
 			await LogsService.getInstance().createLog(undefined as any, ADMIN_LOG_CATEGORY_NAME, EVENTS_NAMES.CREATE, EVENTS_REQUEST_NAMES.CREATE_NOT_VALID, EVENTS_REQUEST_NAMES.CREATE_NOT_VALID);
@@ -381,7 +334,7 @@ export class UserService {
 
 	public async updateAuthAdmin(requestBody: IAuthAdminUpdateParams): Promise<IUser> {
 		if (!requestBody.newPassword) throw new OperationError("NEW_PASSWORD_REQUIRED", HttpStatusCode.BAD_REQUEST);
-		this._assertPasswordCoherence(requestBody.newPassword, requestBody.userName);
+		this._assertPasswordCoherence(requestBody.newPassword, "newPassword");
 
 		const [user] = await this.getUserNodes(requestBody.userName);
 		if (!user) {
@@ -396,7 +349,8 @@ export class UserService {
 			throw new OperationError("ERROR_PASSWORD", HttpStatusCode.FORBIDDEN);
 		}
 
-		await applyAuthAdminPassword(user, requestBody.newPassword);
+		const newPassword = await bcrypt.hash(requestBody.newPassword, 10);
+		user.info.password.set(newPassword);
 
 		const keys: (keyof IAuthAdminUpdateParams)[] = ["email", "telephone", "info"];
 
@@ -405,7 +359,7 @@ export class UserService {
 			if (element) user.info[key].set(element);
 		}
 
-		await LogsService.getInstance().createLog(user, ADMIN_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, EVENTS_REQUEST_NAMES.EDIT_VALID, { changedFields: ["userName", "password", "email", "telephone", "info"] });
+		await LogsService.getInstance().createLog(user, ADMIN_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, EVENTS_REQUEST_NAMES.EDIT_VALID);
 		return this._formatUser(user);
 	}
 
@@ -432,7 +386,17 @@ export class UserService {
 		try {
 			const [platform] = await this.getUserNodes(id);
 			const logs = await platform.getChildren(AUTH_SERVICE_LOG_RELATION_NAME);
-			return Promise.all(logs.map((log) => LogsService.getInstance().formatLog(log)));
+			return logs.map((log) => ({
+				id: log.getId().get(),
+				type: log.getType().get(),
+				name: log.getName().get(),
+				date: log.info.date.get(),
+				message: log.info.message.get(),
+				actor: {
+					actorId: log.info.actor.actorId.get(),
+					actorName: log.info.actor.actorName.get(),
+				},
+			}));
 		} catch (error) {
 			throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
 		}
@@ -443,7 +407,7 @@ export class UserService {
 		const users = await context.getChildren(AUTH_SERVICE_USER_RELATION_NAME);
 		if (!userId) return users;
 
-		return users.filter((user) => user.info.userName?.get() === userId || user.getId().get() === userId);
+		return users.filter((user) => user.info.username?.get() === userId || user.getId().get() === userId);
 	}
 
 	private async _getUserPlatforms(user: SpinalNode): Promise<{ platform: SpinalNode | undefined; profile: SpinalNode }[]> {
@@ -498,16 +462,14 @@ export class UserService {
 		}));
 	}
 
-	private _generateUserAttributes(userCreationParams: ValidatedUserCreationParams, hash: any): { [nameAttr: string]: any } {
+	private _generateUserAttributes(userCreationParams: IUserCreationParams, hash: any): { [nameAttr: string]: any } {
 		return {
 			userType: userCreationParams.userType,
 			userName: userCreationParams.userName,
 			email: userCreationParams.email,
 			telephone: userCreationParams.telephone,
 			info: userCreationParams.info,
-			mustChangePassword: userCreationParams.mustChangePassword ?? true,
-			failedLoginAttempts: 0,
-			lockedUntil: 0,
+			mustChangePassword: true,
 			password: hash,
 		};
 	}
@@ -518,7 +480,6 @@ export class UserService {
 
 		const tokenData = {
 			userId: user.getId().get(),
-			userName: user.info.userName.get(),
 			platformId,
 			...(platform && {
 				profile: {
@@ -559,27 +520,35 @@ export class UserService {
 		return password;
 	}
 
-	private _assertPasswordCoherence(password: unknown, userName?: string): void {
-		const policyError = getPasswordPolicyError(password, userName);
-		if (policyError) throw new OperationError(policyError, HttpStatusCode.BAD_REQUEST);
-	}
+	private _assertPasswordCoherence(password: unknown, fieldName: string): void {
+		if (typeof password !== "string") {
+			throw new OperationError(`${fieldName.toUpperCase()}_INVALID_FORMAT`, HttpStatusCode.BAD_REQUEST);
+		}
 
-	private _getLoginAttemptState(user: SpinalNode): LoginAttemptState {
-		return {
-			failedLoginAttempts: Number(user.info?.failedLoginAttempts?.get?.() || 0),
-			lockedUntil: Number(user.info?.lockedUntil?.get?.() || 0),
-		};
-	}
-
-	private _setLoginAttemptState(user: SpinalNode, state: LoginAttemptState): void {
-		for (const [key, value] of Object.entries(state)) {
-			if (user.info[key]) user.info[key].set(value);
-			else user.info.add_attr(key, value);
+		if (password.length < this.MIN_PASSWORD_LENGTH) {
+			throw new OperationError("PASSWORD_TOO_SHORT", HttpStatusCode.BAD_REQUEST);
 		}
 	}
 
-	private _resetLoginAttemptState(user: SpinalNode): void {
-		this._setLoginAttemptState(user, { failedLoginAttempts: 0, lockedUntil: 0 });
-	}
+	private _assertUserUpdatePayload(requestBody: IUserUpdateParams): void {
+		if (requestBody.userName !== undefined) {
+			if (typeof requestBody.userName !== "string" || requestBody.userName.trim().length === 0) {
+				throw new OperationError("INVALID_USERNAME", HttpStatusCode.BAD_REQUEST);
+			}
+		}
 
+		if (requestBody.email !== undefined) {
+			const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+			if (typeof requestBody.email !== "string" || !emailPattern.test(requestBody.email.trim())) {
+				throw new OperationError("INVALID_EMAIL", HttpStatusCode.BAD_REQUEST);
+			}
+		}
+
+		if (requestBody.telephone !== undefined) {
+			const phonePattern = /^[0-9+()\-\s]{6,20}$/;
+			if (typeof requestBody.telephone !== "string" || !phonePattern.test(requestBody.telephone.trim())) {
+				throw new OperationError("INVALID_TELEPHONE", HttpStatusCode.BAD_REQUEST);
+			}
+		}
+	}
 }

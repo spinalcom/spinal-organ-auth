@@ -1,13 +1,14 @@
-#app.container {
-	width: 100%;
-	min-height: 100vh;
+.container {
+	width: 100vw;
+	height: 100vh;
 }
 
+/* le spinner circulaire */
 .spinner {
-	width: 42px;
-	height: 42px;
-	border: 4px solid rgba(20, 32, 44, 0.14);
-	border-top-color: #f29421;
+	width: 50px;
+	height: 50px;
+	border: 5px solid #010101;
+	border-top-color: #f29421; /* couleur du segment animé */
 	border-radius: 50%;
 	animation: spin 0.9s linear infinite;
 }
@@ -18,6 +19,7 @@
 	}
 }
 
+/* texte invisible visuellement mais lisible par lecteurs d'écran */
 .sr-only {
 	position: absolute !important;
 	width: 1px;
@@ -32,15 +34,11 @@
 
 .loading {
 	width: 100%;
-	min-height: 100vh;
+	height: 100%;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	font-size: 1.5em;
-}
-
-.loading[hidden] {
-	display: none;
 }
 
 .notLoading {
@@ -49,12 +47,10 @@
 
 .loginAppContainer {
 	width: 100%;
-	min-height: 100vh;
+	height: 100%;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	padding: 28px;
-	transition: opacity 180ms ease;
 }
 
 .loginAppContainer .loginCardTitle,
@@ -64,34 +60,24 @@
 }
 
 .loginAppContainer .loginCard {
-	width: min(500px, 100%);
-	padding: 26px;
-	border-radius: 12px;
-	box-shadow: 0 18px 55px rgba(20, 32, 44, 0.14) !important;
+	width: 500px;
+	padding: 18px;
 }
 
 .loginAppContainer .loginCardAction {
+	height: 40px;
 	margin-top: 10px;
 	display: flex;
-	justify-content: stretch;
-}
-
-.loginAppContainer .loginCardAction .v-btn {
-	width: 100%;
-	min-height: 46px;
-	margin: 0;
-	border-radius: 7px;
-	font-weight: 600;
-	letter-spacing: 0.02em;
+	justify-content: flex-end;
 }
 
 .loginCardTitle {
-	margin-bottom: 26px;
+	margin-bottom: 40px;
 }
 
 .loginCardTitle .logoImg {
 	width: 100%;
-	height: 120px;
+	height: 150px;
 }
 
 .loginCardTitle .logoImg .logo {
@@ -102,104 +88,50 @@
 .loginCardTitle .logoImg .logo .img {
 	width: 100%;
 	height: 100%;
-	object-fit: contain;
 }
 
-.loginCardTitle .description_text {
-	max-width: 360px;
-	margin: 14px auto 0;
-	color: #596a78;
-	line-height: 1.55;
-	text-align: center;
-	font-size: 0.9rem;
+.loginCardTitle .description {
+	line-height: 25px;
+	word-break: keep-all;
+	text-align: justify;
+	font-size: 0.7em;
 }
 
 .localLogin {
 	width: 100%;
+	min-height: 180px;
 	display: flex;
 	flex-direction: column;
-	padding: 0;
+	padding: 5px;
 }
 
 .externalLogin {
 	width: 100%;
-	min-width: 0;
-	padding: 0;
+	min-height: 50px;
+	padding: 5px;
 }
 
-.externalLogin form {
-	width: 100%;
-	min-width: 0;
-}
-
-.connectionBtn.v-btn--block {
-	width: 100%;
-	min-width: 0;
-	max-width: 100%;
-	flex: 0 1 100%;
-	margin: 0 0 10px !important;
-	padding: 8px 12px;
-	height: auto !important;
-	white-space: normal;
-	overflow-wrap: anywhere;
+.connectionBtn {
+	margin-bottom: 10px;
 }
 
 .divider {
-	margin: 10px 0 18px;
-	display: flex;
-	align-items: center;
-	gap: 12px;
+	margin: 15px 0;
 }
 
-.divider .v-divider {
-	flex: 1;
+.dividerBar {
+	display: flex;
+	align-items: center;
 }
 
 .dividerText {
-	flex: 0 0 auto;
-	color: #687783;
-	font-size: 0.8rem;
+	text-transform: capitalize;
 }
 
 .alertDiv {
 	color: red !important;
-	margin-bottom: 18px;
 }
 
-.loginAppContainer .v-text-field {
-	margin-bottom: 8px;
-}
-
-.loginAppContainer .v-btn:focus-visible,
-.loginAppContainer input:focus-visible {
-	outline: 3px solid rgba(242, 148, 33, 0.55);
-	outline-offset: 2px;
-}
-
-@media (max-width: 600px) {
-	.loginAppContainer {
-		padding: 16px;
-	}
-
-	.loginAppContainer .loginCard {
-		padding: 22px 18px;
-	}
-
-	.loginCardTitle {
-		margin-bottom: 20px;
-	}
-
-	.loginCardTitle .logoImg {
-		height: 92px;
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.spinner {
-		animation-duration: 2.5s;
-	}
-
-	.loginAppContainer {
-		transition: none;
-	}
+.loginAppContainer .loginCard .description_text {
+	margin-bottom: 10px;
 }
