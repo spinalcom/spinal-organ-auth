@@ -224,6 +224,17 @@ counter.
 (default `15`) do the same for the platform client secrets sent to
 `POST /platforms/renewPlatformToken`, per client id and IP (five times more per IP).
 
+### .env check at startup
+
+`api/index.js` checks `api/.env` before loading the API and stops with a message
+naming each missing or wrong variable (hub account, `TOKEN_SECRET`, ports,
+durations, CORS origins, certificates in https). `ENV_CHECK=warn` starts anyway
+(emergency only).
+
+`npm run setup:env` in `api/` completes `api/.env` from `api/.env.example`
+(hub account, port, protocol, admin cookie) and generates `TOKEN_SECRET` when it
+is empty. `npm run check:env` runs the startup check without starting Auth.
+
 ### SAML login servers
 
 SAML uses `@node-saml/passport-saml` 5. Each SAML login server needs the Auth

@@ -29,4 +29,6 @@ const dotenv = require('dotenv');
 dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 
+// stops with a clear message when api/.env is incomplete, before any module reads it
+require('./dist/utilities/envCheck.js').assertAuthEnv();
 require('./dist/index.js');

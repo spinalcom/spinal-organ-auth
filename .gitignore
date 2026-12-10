@@ -114,3 +114,7 @@ cert
 reports
 .auth-admin-initial-password
 .DS_Store
+
+# .env backups written by npm run setup:env (they hold secrets)
+.env.bak-*
+.github
