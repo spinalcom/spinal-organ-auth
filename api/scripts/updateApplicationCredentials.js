@@ -99,6 +99,7 @@ async function run() {
   require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
 
   const { ApplicationService } = require("../dist/routes/authApplication/applicationService");
+  const { TokensService } = require("../dist/routes/tokens/tokenService");
   const { SpinalEventEmitter } = require("spinal-core-connectorjs");
   const applicationService = ApplicationService.getInstance();
   const applications = await applicationService.getApplicationNodes();
@@ -127,6 +128,7 @@ async function run() {
 
   const saveCompleted = SpinalEventEmitter.getInstance().waitEvt("spinalhub:send:response:end");
   await applyCredentialChanges(application, changes);
+  await TokensService.getInstance().revokeApplicationTokens(application.getId().get());
   let timeout;
   try {
     await Promise.race([

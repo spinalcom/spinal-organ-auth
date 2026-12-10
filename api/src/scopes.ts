@@ -3,6 +3,8 @@ export enum SCOPES {
 	selfRead = "self:read",
 	selfUpdate = "self:update",
 	selfPasswordUpdate = "self:password:update",
+	sessionRead = "session:read",
+	sessionLogout = "session:logout",
 	usersCreate = "users:create",
 	usersRead = "users:read",
 	usersUpdate = "users:update",
@@ -16,6 +18,7 @@ export enum SCOPES {
 	applicationsUpdate = "applications:update",
 	applicationsDelete = "applications:delete",
 	applicationsLogsRead = "applications:logs:read",
+	applicationsSelfRead = "applications:self:read",
 	loginServersCreate = "loginservers:create",
 	loginServersRead = "loginservers:read",
 	loginServersUpdate = "loginservers:update",
@@ -45,6 +48,7 @@ export enum SCOPES {
 	tokensApplicationsRead = "tokens:applications:read",
 	tokensProfilesRead = "tokens:profiles:read",
 	tokensVerify = "tokens:verify",
+	tokensRevoke = "tokens:revoke",
 	tokensRedirectCreate = "tokens:redirect:create",
 	codesConsume = "codes:consume",
 	codesRead = "codes:read",
@@ -64,5 +68,25 @@ export enum SCOPES {
  * @returns An array of SCOPES for the user, or an empty array if none are found.
  */
 export function getUserScopes(): SCOPES[] {
-	return [SCOPES.selfPasswordUpdate, SCOPES.selfRead, SCOPES.selfUpdate];
+	return [SCOPES.selfPasswordUpdate, SCOPES.selfRead, SCOPES.selfUpdate, ...getSessionScopes()];
+}
+
+export function getApplicationScopes(): SCOPES[] {
+	return [SCOPES.applicationsSelfRead, ...getSessionScopes()];
+}
+
+export function getCodeScopes(): SCOPES[] {
+	return getSessionScopes();
+}
+
+export function getPlatformScopes(): SCOPES[] {
+	return [SCOPES.tokensVerify, SCOPES.tokensRevoke];
+}
+
+export function getSessionScopes(): SCOPES[] {
+	return [SCOPES.sessionRead, SCOPES.sessionLogout];
+}
+
+export function getPasswordChangeScopes(): SCOPES[] {
+	return [SCOPES.selfPasswordUpdate, ...getSessionScopes()];
 }

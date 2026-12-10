@@ -9,8 +9,7 @@ import { IApplicationToken, ICodeToken, IToken } from "../tokens/token.model";
 import { TokensService } from "../tokens/tokenService";
 import { LogsService } from "../logs/logService";
 import SpinalMiddleware from "../../spinalMiddleware";
-
-const generateUniqueId = require("generate-unique-id");
+import { generateUniqueCode, getUniqueCodeTtlMs } from "../../security/generatedCredentials";
 
 export default class SpinalUniqueCodeService {
 	private static _instance: SpinalUniqueCodeService;
@@ -34,6 +33,7 @@ export default class SpinalUniqueCodeService {
 		}
 
 		this.context = context;
+		await this.purgeExpiredCodes();
 		return context;
 	}
 
@@ -41,6 +41,7 @@ export default class SpinalUniqueCodeService {
 		const codeNode = await this.getCode(code, true);
 		if (!codeNode) throw new AuthError(HttpStatusCode.NOT_FOUND, `Code not found`);
 		if (codeNode.info.used.get()) throw new AuthError(HttpStatusCode.BAD_REQUEST, `Code already used`);
+		if (this.isCodeExpired(codeNode)) throw new AuthError(HttpStatusCode.GONE, `Code expired`);
 
 		const codeFormatted = this.formatCodeNode(codeNode);
 		const platformList = codeFormatted.profiles;
@@ -50,11 +51,13 @@ export default class SpinalUniqueCodeService {
 			codeId: codeFormatted.id,
 		};
 
-		const tokenNode = await TokensService.getInstance().createToken(codeNode, info, platformList, "code");
-		await LogsService.getInstance().createLog(codeNode, APPLICATION_LOG_CATEGORY_NAME, EVENTS_NAMES.CONNECTION, EVENTS_REQUEST_NAMES.LOGIN_VALID, EVENTS_REQUEST_NAMES.LOGIN_VALID);
-
+		// Reserve the code synchronously before the first asynchronous operation so
+		// two concurrent requests in this process cannot both exchange it.
 		codeNode.info.mod_attr("used", true);
 		codeNode.info.mod_attr("usedAt", Date.now());
+
+		const tokenNode = await TokensService.getInstance().createToken(codeNode, info, platformList, "code");
+		await LogsService.getInstance().createLog(codeNode, APPLICATION_LOG_CATEGORY_NAME, EVENTS_NAMES.CONNECTION, EVENTS_REQUEST_NAMES.LOGIN_VALID, EVENTS_REQUEST_NAMES.LOGIN_VALID);
 
 		return {
 			name: tokenNode.getName().get(),
@@ -95,7 +98,7 @@ export default class SpinalUniqueCodeService {
 		const codes = await this.getAllCodes();
 		return codes.find((codeNode) => {
 			const info = codeNode.info.get();
-			let codeIsValid = info.code.toLowerCase() == code.toLowerCase();
+			let codeIsValid = info.code === code;
 			if (codeIsValid) return true; // if the code matches, return immediately
 
 			if (useCodeOnly) return false; // if we are only checking the code, do not check the id
@@ -118,12 +121,33 @@ export default class SpinalUniqueCodeService {
 		return Promise.all(codeNodes);
 	}
 
+	async purgeExpiredCodes(now = Date.now()): Promise<number> {
+		const codes = await this.getAllCodes();
+		let removed = 0;
+		for (const codeNode of codes) {
+			if (!this.isCodeExpired(codeNode, now)) continue;
+			await this.removeCode(codeNode.info.code.get());
+			removed += 1;
+		}
+		return removed;
+	}
+
+	isCodeExpired(node: SpinalNode, now = Date.now()): boolean {
+		const createdAt = Number(node.info?.createdAt?.get?.());
+		const storedExpiresAt = Number(node.info?.expiresAt?.get?.());
+		const expiresAt = Number.isFinite(storedExpiresAt) && storedExpiresAt > 0 ? storedExpiresAt : createdAt + getUniqueCodeTtlMs();
+		return !Number.isFinite(expiresAt) || expiresAt <= now;
+	}
+
 	formatCodeNode(node: SpinalNode): ICodeResponse {
+		const createdAt = Number(node.info.createdAt.get());
+		const storedExpiresAt = Number(node.info.expiresAt?.get?.());
 		return {
 			id: node.getId().get(),
 			code: node.info.code.get(),
 			used: node.info.used.get(),
-			createdAt: node.info.createdAt.get(),
+			createdAt,
+			expiresAt: Number.isFinite(storedExpiresAt) && storedExpiresAt > 0 ? storedExpiresAt : createdAt + getUniqueCodeTtlMs(),
 			usedAt: node.info.usedAt.get(),
 			profiles: node.info.profiles.get(),
 		};
@@ -160,10 +184,12 @@ export default class SpinalUniqueCodeService {
 
 	private async createCodeNode(code: string, profiles: any[], codesAlreadyGenerated: spinal.Model): Promise<SpinalNode> {
 		const node = new SpinalNode(code, UNIQUE_CODE_TYPE);
+		const createdAt = Date.now();
 		node.info.add_attr({
 			code,
 			used: false,
-			createdAt: Date.now(),
+			createdAt,
+			expiresAt: createdAt + getUniqueCodeTtlMs(),
 			usedAt: -1,
 			profiles,
 		});
@@ -178,7 +204,7 @@ export default class SpinalUniqueCodeService {
 		let generatedCount = 0;
 
 		while (generatedCount < count) {
-			const code = generateUniqueId({ length: 5, useLetters: true, useNumbers: true });
+			const code = generateUniqueCode();
 
 			if (!codesAlreadyGenerated[code] && !newCodes[code]) {
 				newCodes[code] = true;

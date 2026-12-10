@@ -16,6 +16,7 @@ export type ICodeBase = {
     code: string;
     used: boolean;
     createdAt: number;
+    expiresAt: number;
     usedAt: number;
 }
 
@@ -33,4 +34,3 @@ export function isIUserProfileBase(profile: IProfile): profile is IUserProfileBa
 export function isIAppProfileBase(profile: IProfile): profile is IAppProfileBase {
     return (profile as IAppProfileBase).appProfileId !== undefined;
 }
-

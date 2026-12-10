@@ -15,11 +15,10 @@ export async function redirectToLoginPage(req: express.Request, res: express.Res
 		const client_id = req.params?.plateformClientId;
 		if (!client_id) throw { status: HttpStatusCode.BAD_REQUEST, message: "invalid clientId" };
 		const session = (req as any).session;
-		const requestedClientUrl = typeof req.query.clientUrl === "string" ? req.query.clientUrl.trim().replace(/\/$/, "") : "";
+		const requestedClientUrl = normalizeClientUrl(req.query.clientUrl);
 		const clientUrl = requestedClientUrl || session?.loginClientUrl || "";
 		if (!clientUrl) throw { status: HttpStatusCode.BAD_REQUEST, message: "invalid clientUrl" };
-		const parsedClientUrl = new URL(clientUrl);
-		if (!["http:", "https:"].includes(parsedClientUrl.protocol)) throw { status: HttpStatusCode.BAD_REQUEST, message: "invalid clientUrl" };
+		normalizeClientUrl(clientUrl);
 		session.loginClientUrl = clientUrl;
 
 		const platform = await platformInstance.getPlateformByClientId(client_id);
@@ -83,6 +82,9 @@ export async function LogWithServer(req: express.Request, res: express.Response)
 async function loginWithLocal(req: express.Request, res: express.Response) {
 	const { platformId, serverId } = req.params;
 	try {
+		const requestedClientUrl = normalizeClientUrl(req.query.clientUrl);
+		if (requestedClientUrl) (req as any).session.loginClientUrl = requestedClientUrl;
+
 		const platformNode = await PlatformService.getInstance().getPlateformByClientId(platformId);
 		const platform = PlatformService.getInstance()._formatPlatform(platformNode);
 
@@ -93,14 +95,31 @@ async function loginWithLocal(req: express.Request, res: express.Response) {
 	} catch (error) {
 		console.error(error);
 		const accountLocked = error?.status === HttpStatusCode.LOCKED || error?.message === "ACCOUNT_LOCKED";
-		res.redirect(buildLocalLoginFailureUrl(platformId, req.body?.userName, accountLocked));
+		const clientUrl = (req as any).session?.loginClientUrl;
+		res.redirect(buildLocalLoginFailureUrl(platformId, req.body?.userName, accountLocked, clientUrl));
 	}
 }
 
-export function buildLocalLoginFailureUrl(platformId: string, userName?: unknown, accountLocked: boolean = false): string {
+export function buildLocalLoginFailureUrl(platformId: string, userName?: unknown, accountLocked: boolean = false, clientUrl?: unknown): string {
 	const query = new URLSearchParams({ error: "true" });
 	if (accountLocked) query.set("account_locked", "true");
 	if (typeof userName === "string" && userName.length > 0) query.set("userName", userName);
+	if (typeof clientUrl === "string" && clientUrl.length > 0) query.set("clientUrl", clientUrl);
 
 	return `/login/${encodeURIComponent(platformId)}?${query.toString()}`;
+}
+
+function normalizeClientUrl(value: unknown): string {
+	if (value === undefined || value === null || value === "") return "";
+	if (typeof value !== "string") throw { status: HttpStatusCode.BAD_REQUEST, message: "invalid clientUrl" };
+
+	const clientUrl = value.trim().replace(/\/$/, "");
+	let parsedClientUrl: URL;
+	try {
+		parsedClientUrl = new URL(clientUrl);
+	} catch {
+		throw { status: HttpStatusCode.BAD_REQUEST, message: "invalid clientUrl" };
+	}
+	if (!["http:", "https:"].includes(parsedClientUrl.protocol)) throw { status: HttpStatusCode.BAD_REQUEST, message: "invalid clientUrl" };
+	return clientUrl;
 }

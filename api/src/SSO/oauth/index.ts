@@ -7,6 +7,7 @@ import { HttpStatusCode } from "../../utilities/http-status-code";
 import { AuthenticateHandler } from "./AuthenticateHandler";
 import { getTokenFromRequest } from "./utils";
 import loginService from "../../routes/loginServer/loginServerService";
+import { getApplicationTokenTtlSeconds, getAuthorizationCodeTtlSeconds, getRefreshTokenTtlSeconds, getUserTokenTtlSeconds } from "../../security/tokenLifetime";
 
 export class SpinalOAuth2Server extends OAuth2Server {
 	constructor(public options: OAuth2Server.ServerOptions) {
@@ -106,6 +107,8 @@ export class SpinalOAuth2Server extends OAuth2Server {
 
 export const spinalOAuth2Server = new SpinalOAuth2Server({
 	model: AuthServerModel.instance,
-	accessTokenLifetime: 60 * 60, // 1 hour in seconds,
-	allowBearerTokensInQueryString: true,
+	accessTokenLifetime: Math.max(getUserTokenTtlSeconds(), getApplicationTokenTtlSeconds()),
+	refreshTokenLifetime: getRefreshTokenTtlSeconds(),
+	authorizationCodeLifetime: getAuthorizationCodeTtlSeconds(),
+	allowBearerTokensInQueryString: false,
 });

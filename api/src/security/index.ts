@@ -28,8 +28,7 @@ import { HttpStatusCode } from "../utilities/http-status-code";
 import { TokensService } from "../routes/tokens/tokenService";
 import { UserService } from "../routes/authUser/userService";
 import { SCOPES } from "../constant";
-import { AuthServerModel } from "../SSO/oauth/AuthServerModel";
-import { InsufficientScopeError, InvalidTokenError, Token } from "@node-oauth/oauth2-server";
+import { InsufficientScopeError, Token } from "@node-oauth/oauth2-server";
 import { getCorsAllowedOrigins } from "../config";
 import { getAuthCookie } from "./authCookie";
 import { setAuditActorFromToken } from "../routes/logs/auditContext";
@@ -47,13 +46,25 @@ export async function expressAuthentication(request: express.Request, securityNa
 		const { decoded, tokenInfo, isPlatformToken, platformInfo } = await verifyToken(token);
 		setAuditActorFromToken(decoded, isPlatformToken ? platformInfo : tokenInfo, isPlatformToken);
 
-		if (isPlatformToken) return tokenInfo;
+		if (isPlatformToken) {
+			const platformPrincipal = {
+				platformId: platformInfo?.getId?.().get?.(),
+				actor: "platform",
+				scope: platformInfo?.info?.scope?.get?.() || [],
+			};
+			if (scopes?.length) verifyScope(platformPrincipal as any, scopes);
+			return platformPrincipal;
+		}
 
 		const isAdmin = itIsAdmin(tokenInfo, decoded);
 		if (isAdmin) return tokenInfo;
 
-		// if (scopes) await verifyScope(tokenInfo, scopes);
-		// if (scopes) await verifySelfScopeOwnership(request, scopes, tokenInfo, decoded, token);
+		if (scopes?.length) {
+			const matchedScopes = verifyScope(tokenInfo, scopes);
+			if (matchedScopes.every((scope) => SELF_SCOPES.has(scope as SCOPES))) {
+				await verifySelfScopeOwnership(request, matchedScopes, tokenInfo, decoded, token);
+			}
+		}
 		return tokenInfo;
 	} catch (error: any) {
 		throw new AuthError(HttpStatusCode.UNAUTHORIZED, error.message);
@@ -69,7 +80,7 @@ export function getToken(request: express.Request): string {
 		if (token) return token;
 	}
 
-	const requestToken = request.body?.tokenParam || request.body?.token || request.query?.token || request.headers["x-access-token"];
+	const requestToken = request.body?.tokenParam || request.body?.token || request.headers["x-access-token"];
 	if (requestToken) return requestToken;
 
 	const origin = request.headers.origin;
@@ -100,11 +111,13 @@ export async function verifyToken(token: string): Promise<any> {
 	let platformInfo;
 
 	if (!tokenInfo) {
-		const tokenPlat = await tokenIstance.checkIfItsPlatformToken(token);
+		const tokenPlat = await tokenIstance.checkIfItsPlatformToken(token, decoded);
 		if (!tokenPlat) throw new AuthError(HttpStatusCode.UNAUTHORIZED, "Invalid token: access token has expired");
 
 		isPlatformToken = true;
 		platformInfo = tokenPlat;
+	} else {
+		await tokenIstance.enforceTokenLifetime(token, tokenInfo, decoded);
 	}
 
 	return { decoded, tokenInfo, isPlatformToken, platformInfo };
@@ -112,17 +125,14 @@ export async function verifyToken(token: string): Promise<any> {
 
 type ITokenWithScopes = Token & { scope?: string | string[]; scopes?: string | string[]; user?: { scope?: string | string[]; scopes?: string | string[] } };
 
-async function verifyScope(accessToken: Token, scope: string[]) {
+function verifyScope(accessToken: Token, scope: string[]): string[] {
 	const granted = getTokenScopes(accessToken as ITokenWithScopes);
-	const hasScope = scope.some((requiredScope) => granted.includes(requiredScope));
-
-	if (hasScope) return;
-
-	const verifiedScope = await AuthServerModel.instance.verifyScope(accessToken, scope);
-
-	if (!verifiedScope) {
+	const matchedScopes = scope.filter((requiredScope) => granted.includes(requiredScope));
+	if (matchedScopes.length === 0) {
 		throw new InsufficientScopeError("Insufficient scope: authorized scope is insufficient");
 	}
+
+	return matchedScopes;
 }
 
 function itIsAdmin(tokenInfo: Token, decoded?: any): boolean {
@@ -136,7 +146,6 @@ function getTokenScopes(tokenInfo: ITokenWithScopes): string[] {
 
 	if (!tokenScope) return [];
 	if (Array.isArray(tokenScope)) return tokenScope;
-
 	if (typeof tokenScope === "string")
 		return tokenScope
 			.split(" ")
@@ -146,7 +155,7 @@ function getTokenScopes(tokenInfo: ITokenWithScopes): string[] {
 	return [];
 }
 
-const SELF_SCOPES = new Set([SCOPES.selfRead, SCOPES.selfUpdate, SCOPES.selfPasswordUpdate]);
+const SELF_SCOPES = new Set([SCOPES.selfRead, SCOPES.selfUpdate, SCOPES.selfPasswordUpdate, SCOPES.applicationsSelfRead, SCOPES.sessionLogout]);
 
 function hasSelfScope(scopes?: string[]): boolean {
 	if (!scopes) return false;

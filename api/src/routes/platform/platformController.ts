@@ -22,8 +22,9 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { Body, Controller, Delete, Get, Path, Post, Put, Route, Security, SuccessResponse, Tags } from "tsoa";
-import { IPlatform, IPlatformCreateRequest, IPlatformCreationResult, IPlatformSecretRotationResult, IPlatformUpdateParams, IRegisterKeyObject, IPlatformLogs } from "./platform.model";
+import { Body, Controller, Delete, Get, Path, Post, Put, Request, Route, Security, SuccessResponse, Tags } from "tsoa";
+import type * as express from "express";
+import { BosRequestOperation, IPlatform, IPlatformCreateRequest, IPlatformCreationResult, IPlatformSecretRotationResult, IPlatformUpdateParams, IRegisterKeyObject, IPlatformLogs } from "./platform.model";
 import { IUserProfile } from "./userProfile.model";
 import { IAppProfile } from "./appProfile.model";
 import { PlatformService } from "./platformServices";
@@ -194,7 +195,9 @@ export class PlatformsController extends Controller {
 		}
 	}
 
-	@Security("jwt", [SCOPES.authAdmin, SCOPES.platformsTokenUpdate])
+	// The service validates the stored, signed platform credential itself so a
+	// recently expired token can be renewed without being rejected by the JWT middleware.
+	@Security("all")
 	@Post("/updatePlatformToken")
 	public async updatePlatformToken(@Body() requestBody: { clientId: string; token: string }): Promise<{ code: number; token?: string; error?: string }> {
 		try {
@@ -207,6 +210,39 @@ export class PlatformsController extends Controller {
 
 			return { code, error: error.message };
 		}
+	}
+
+	// Public on purpose: BOS calls it when its platform token is expired or refused (for instance after a
+	// password change), so it cannot require a token. The client secret authenticates the call, like an
+	// OAuth2 client_credentials grant; failures are logged and limited (429 + Retry-After once locked).
+	@Security("all")
+	@Post("/renewPlatformToken")
+	public async renewPlatformToken(@Request() request: express.Request, @Body() requestBody: { clientId: string; clientSecret: string }): Promise<{ code: number; token?: string; error?: string }> {
+		this.setHeader("Cache-Control", "no-store");
+		try {
+			const token = await PlatformService.getInstance().renewPlatformTokenWithClientSecret(requestBody, request.ip || request.socket?.remoteAddress || "unknown");
+			this.setStatus(HttpStatusCode.OK);
+			return { code: HttpStatusCode.OK, token };
+		} catch (error: any) {
+			const code = error.status || HttpStatusCode.INTERNAL_SERVER_ERROR;
+			this.setStatus(code);
+			if (code === HttpStatusCode.TOO_MANY_REQUESTS) {
+				this.setHeader("Retry-After", String(error.retryAfter));
+				return { code, error: "TOO_MANY_ATTEMPTS" };
+			}
+			return { code, error: code === HttpStatusCode.UNAUTHORIZED ? "UNAUTHORIZED" : "PLATFORM_TOKEN_RENEWAL_FAILED" };
+		}
+	}
+
+	@Security("jwt", [SCOPES.tokensVerify])
+	@Post("/verifyBosRequest")
+	public async verifyBosRequest(@Request() request: express.Request, @Body() body: { token: string; operation: BosRequestOperation }): Promise<{ valid: boolean }> {
+		const principal = (request as express.Request & { user?: { actor?: string; platformId?: string } }).user;
+		const valid = principal?.actor === "platform" && typeof principal.platformId === "string" && !!principal.platformId
+			&& PlatformService.getInstance().verifyBosRequestToken(body.token, principal.platformId, body.operation);
+		this.setHeader("Cache-Control", "no-store");
+		this.setStatus(valid ? HttpStatusCode.OK : HttpStatusCode.FORBIDDEN);
+		return { valid };
 	}
 
 	@Security("jwt", [SCOPES.authAdmin, SCOPES.platformsDataUpdate])

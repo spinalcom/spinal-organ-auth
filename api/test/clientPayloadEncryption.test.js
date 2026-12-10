@@ -61,7 +61,7 @@ describe("client callback payload encryption", () => {
             assert.equal(cookies[0][0], "token_project");
             assert.equal(cookies[0][1], "secret-token");
             assert.equal(cookies[0][2].httpOnly, true);
-            assert.equal(redirectUrl, "https://wall.example.com/login");
+            assert.equal(redirectUrl, "https://wall.example.com");
             assert.equal(response.req.session.loginClientUrl, undefined);
         } finally {
             platformService.getPlatformLoginConfig = originalGetPlatformLoginConfig;

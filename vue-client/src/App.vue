@@ -141,6 +141,7 @@ async function copyCredentials() {
         <div class="modal-icon success"><AppIcon name="key" :size="23" /></div>
         <h2>{{ ui.credentials.title }}</h2>
         <p>{{ t("These credentials will not be shown again. Copy them now.") }}</p>
+        <p v-if="ui.credentials.instructions">{{ ui.credentials.instructions }}</p>
         <label v-for="item in ui.credentials.items" :key="item.label" class="credential-field"><span>{{ item.label }}</span><input :value="item.value" readonly /></label>
         <div class="modal-actions"><button class="button secondary" @click="copyCredentials">{{ t("Copy all") }}</button><button class="button primary" @click="ui.credentials = null">{{ t("I’ve copied them") }}</button></div>
       </section>

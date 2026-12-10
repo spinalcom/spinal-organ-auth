@@ -23,8 +23,6 @@
  */
 // const { getEnvValue, setEnvValue } = require('./whriteToenvFile');
 // const generator = require('generate-password');
-// var password = process.env.AUTH_ADMIN_PASSWORD || generator.generate({ length: 10, numbers: true });
-// setEnvValue('AUTH_ADMIN_PASSWORD', password);
 
 const path = require('path');
 const dotenv = require('dotenv');

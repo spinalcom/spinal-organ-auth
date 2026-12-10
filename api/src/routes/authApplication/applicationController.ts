@@ -64,7 +64,7 @@ export class ApplicationsController extends Controller {
 		}
 	}
 
-	@Security("jwt", [SCOPES.authAdmin, SCOPES.applicationsRead, SCOPES.selfRead])
+	@Security("jwt", [SCOPES.authAdmin, SCOPES.applicationsRead, SCOPES.applicationsSelfRead])
 	@Get("{applicationId}")
 	public async getApplication(@Path() applicationId: string): Promise<IApplication | { error: string }> {
 		try {
@@ -118,6 +118,7 @@ export class ApplicationsController extends Controller {
 		}
 	}
 
+	@Security("all")
 	@Post("/login")
 	public async login(@Body() requestBody: IApplicationLoginParams, @Request() request: express.Request): Promise<IApplicationToken | { error: string }> {
 		try {

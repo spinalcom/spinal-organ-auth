@@ -36,6 +36,8 @@ import { UserService } from "../authUser/userService";
 import { ITokenActor } from "./token.model";
 import { PlatformService } from "../platform/platformServices";
 import { assertPlatformProfile } from "../../security/platformProfileAccess";
+import { canRenewBosAdminToken, getApplicationTokenTtlSeconds, getCodeTokenTtlSeconds, getPasswordChangeTokenTtlSeconds, getUserTokenTtlSeconds, hasValidBosAdminTokenLifetime, hasValidTokenLifetime } from "../../security/tokenLifetime";
+import { getApplicationScopes, getCodeScopes, getUserScopes } from "../../scopes";
 const jwt = require("jsonwebtoken");
 
 export class TokensService {
@@ -69,7 +71,7 @@ export class TokensService {
 
 	public generateToken(tokenData: any, actor: ITokenActor = "application") {
 		const secret = this.generateTokenKey();
-		return jwt.sign(tokenData, secret, { expiresIn: this._getTokenExpirationTime(actor) });
+		return jwt.sign(tokenData, secret, { expiresIn: this._getTokenExpirationTime(actor, tokenData) });
 	}
 
 	public async addTokenToContext(tokenNode: SpinalNode, actor: ITokenActor) {
@@ -82,19 +84,21 @@ export class TokensService {
 	public async createToken(node: SpinalNode, tokenData: any, platformList: any[], actor: ITokenActor, scope?: string[]) {
 		const token = this.generateToken(tokenData, actor);
 		let decodedToken: any = jwt_decode(token);
+		const resolvedScope = scope || this._getDefaultScopes(actor);
 
 		const tokenNode = new SpinalNode(`token_${node.getName().get()}`, TOKEN_TYPE);
-		tokenNode.info.add_attr({
+			tokenNode.info.add_attr({
 			token: token,
 			authType: CONNECTION_METHODS.local,
 			createdToken: decodedToken.iat,
 			expieredToken: decodedToken.exp,
 			actor,
+			mustChangePassword: Boolean(tokenData?.mustChangePassword),
 			platformList: platformList || [],
 			...(actor === "application" && { applicationId: node.getId().get() }),
 			...(actor === "user" && { userId: node.getId().get() }),
 			...(actor === "code" && { userId: node.getId().get(), applicationId: node.getId().get() }),
-			...(scope && { scope: scope }),
+			scope: resolvedScope,
 		});
 
 		await node.addChild(tokenNode, AUTH_SERVICE_TOKEN_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST);
@@ -102,7 +106,7 @@ export class TokensService {
 	}
 
 	public async createSSOToken(tokenData: any, platformList: (IPlatform & { profile: any })[]) {
-		const token = this.generateToken(tokenData);
+		const token = this.generateToken(tokenData, "user");
 		let decodedToken: any = jwt_decode(token);
 
 		const tokenNode = new SpinalNode(`token_${tokenData.userId}`, TOKEN_TYPE);
@@ -114,6 +118,7 @@ export class TokensService {
 			createdToken: decodedToken.iat,
 			expieredToken: decodedToken.exp,
 			userId: tokenData.userId,
+			scope: getUserScopes(),
 			platformList: platformList.map((platform) => ({
 				platformId: platform.id,
 				platformName: platform.name,
@@ -127,20 +132,27 @@ export class TokensService {
 
 	public async saveOAuthToken(token: Token, client: Client, user: User) {
 		const actor = user.type === APPLICATION_TYPE ? "application" : "user";
+		const scope = token.scope || this._getDefaultScopes(actor);
+		const mustChangePassword = actor === "user" && Boolean((user as any).mustChangePassword);
 		if (!token.accessTokenExpiresAt) {
 			throw new OperationError("INVALID_TOKEN", HttpStatusCode.UNAUTHORIZED);
 		}
+		const createdAt = Date.now();
+		const allowedLifetime = mustChangePassword ? getPasswordChangeTokenTtlSeconds() : actor === "application" ? getApplicationTokenTtlSeconds() : getUserTokenTtlSeconds();
+		const maximumExpiration = new Date(createdAt + allowedLifetime * 1000);
+		if (token.accessTokenExpiresAt > maximumExpiration) token.accessTokenExpiresAt = maximumExpiration;
 
 		const tokenNode = new SpinalNode(`token_${user.name}`, TOKEN_TYPE);
 		tokenNode.info.add_attr({
 			token: token.accessToken,
 			authType: CONNECTION_METHODS.oauth2,
 			actor,
-			createdToken: new Date().getTime(),
+			mustChangePassword,
+			createdToken: createdAt,
 			expieredToken: token.accessTokenExpiresAt.getTime(),
 			...(actor === "application" && { applicationId: user.id }),
 			...(actor === "user" && { userId: user.id }),
-			...(token.scope && { scope: token.scope }),
+			scope,
 			platformList: (await this._getPlatformList(actor, client, user)) || [],
 			client,
 			user,
@@ -150,7 +162,7 @@ export class TokensService {
 		let tokenCategory = await this.getTokenCategory(actor);
 
 		return tokenCategory.addChildInContext(tokenNode, AUTH_SERVICE_TOKEN_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context).then(async (result) => {
-			if (token.refreshToken && token.refreshTokenExpiresAt) {
+			if (!mustChangePassword && token.refreshToken && token.refreshTokenExpiresAt) {
 				await RefreshTokenService.getInstance().saveRefreshToken(token, client, user);
 			}
 
@@ -220,11 +232,17 @@ export class TokensService {
 		return jwt.verify(token, secret, { ignoreExpiration });
 	}
 
-	public async checkIfItsPlatformToken(token: string): Promise<any> {
+	public async checkIfItsPlatformToken(token: string, decodedToken?: any): Promise<any> {
 		try {
 			const plateforms = await PlatformService.getInstance().getPlatformsNodes();
 			const found = plateforms.find((platform) => platform.info.TokenBosAdmin?.get() === token);
 			if (!found) throw new OperationError("INVALID_TOKEN", HttpStatusCode.UNAUTHORIZED);
+
+			const decoded = decodedToken || this.decodeToken(token);
+			if (!hasValidBosAdminTokenLifetime(decoded)) {
+				if (!canRenewBosAdminToken(decoded, found.getName().get())) found.info.TokenBosAdmin.set("");
+				throw new OperationError("INVALID_TOKEN", HttpStatusCode.UNAUTHORIZED);
+			}
 
 			return found;
 		} catch (error) {
@@ -241,6 +259,8 @@ export class TokensService {
 
 			if (!tokenIsAlreadyInGraph) throw new OperationError("INVALID_TOKEN", HttpStatusCode.UNAUTHORIZED);
 		}
+
+		await this.enforceTokenLifetime(tokenParam, tokenIsAlreadyInGraph, decoded);
 
 		const storedActor = tokenIsAlreadyInGraph?.info?.actor?.get?.();
 		const storedUserId = tokenIsAlreadyInGraph?.info?.userId?.get?.();
@@ -282,6 +302,14 @@ export class TokensService {
 		if (!token) return;
 
 		return this._formatToken(token);
+	}
+
+	public async enforceTokenLifetime(token: string, tokenMetadata: any, decoded: any): Promise<void> {
+		const metadata = this._getTokenMetadata(tokenMetadata);
+		if (hasValidTokenLifetime(metadata, decoded)) return;
+
+		await this.removeToken(token);
+		throw new OperationError("TOKEN_EXPIRED", HttpStatusCode.UNAUTHORIZED);
 	}
 
 	/////////////////////////////// PROFILE //////////////////////////////////////
@@ -387,6 +415,37 @@ export class TokensService {
 		}
 	}
 
+	public async revokeUserTokens(userId: string): Promise<number> {
+		const userTokens = await this._getUserTokensNode();
+		const matchingTokens = userTokens.filter((token) => token.info?.userId?.get?.() === userId);
+		const [removed, removedRefreshTokens] = await Promise.all([
+			Promise.all(matchingTokens.map((token) => this.removeToken(token))),
+			RefreshTokenService.getInstance().revokeUserRefreshTokens(userId),
+		]);
+		return removed.filter(Boolean).length + removedRefreshTokens;
+	}
+
+	public async revokeApplicationTokens(applicationId: string): Promise<number> {
+		const applicationTokens = await this._getApplicationTokensNode();
+		const matchingTokens = applicationTokens.filter((token) => token.info?.applicationId?.get?.() === applicationId);
+		const [removed, removedRefreshTokens] = await Promise.all([
+			Promise.all(matchingTokens.map((token) => this.removeToken(token))),
+			RefreshTokenService.getInstance().revokeUserRefreshTokens(applicationId),
+		]);
+		return removed.filter(Boolean).length + removedRefreshTokens;
+	}
+
+	public async revokeTokensForUsersRequiringPasswordChange(): Promise<number> {
+		const users = await UserService.getInstance().getUserNodes();
+		const restrictedUserIds = new Set(
+			users.filter((user) => Boolean(user.info?.mustChangePassword?.get?.())).map((user) => user.getId().get()),
+		);
+		if (restrictedUserIds.size === 0) return 0;
+
+		const removed = await Promise.all(Array.from(restrictedUserIds, (userId) => this.revokeUserTokens(userId)));
+		return removed.reduce((total, count) => total + count, 0);
+	}
+
 	async getTokenNode(token: string): Promise<SpinalNode | undefined> {
 		const tokens = await this.getAllTokensNode();
 		return tokens.find((el) => el.info?.token?.get() === token);
@@ -397,9 +456,9 @@ export class TokensService {
 	public async purgeInvalidToken() {
 		const tokens = await this.getAllTokensNode();
 
-		const now = Math.floor(Date.now() / 1000);
 		const promises = tokens.map(async (token) => {
-			if (now >= token.info.expieredToken.get()) return this.removeToken(token);
+			const metadata = this._getTokenMetadata(token);
+			if (!hasValidTokenLifetime(metadata, undefined)) return this.removeToken(token);
 		});
 
 		return Promise.all(promises);
@@ -450,6 +509,9 @@ export class TokensService {
 			userId: token.info?.userId?.get(),
 			userType: token.info?.userType?.get(),
 			applicationId: token.info?.applicationId?.get(),
+			actor: token.info?.actor?.get(),
+			mustChangePassword: Boolean(token.info?.mustChangePassword?.get?.()),
+			scope: token.info?.scope?.get(),
 		};
 	}
 
@@ -473,14 +535,41 @@ export class TokensService {
 		}
 	}
 
-	private _getTokenExpirationTime(actor: ITokenActor): string {
+	private _getDefaultScopes(actor: ITokenActor): string[] {
 		switch (actor) {
 			case "user":
+				return getUserScopes();
 			case "application":
 			case "app":
-				return "24h";
+				return getApplicationScopes();
 			case "code":
-				return "1000y";
+				return getCodeScopes();
+		}
+	}
+
+	private _getTokenMetadata(tokenMetadata: any): any {
+		if (!tokenMetadata?.info) return tokenMetadata;
+
+		const readValue = (value: any) => value?.get?.() ?? value;
+		return {
+			actor: readValue(tokenMetadata.info.actor),
+			userId: readValue(tokenMetadata.info.userId),
+			applicationId: readValue(tokenMetadata.info.applicationId),
+			mustChangePassword: Boolean(readValue(tokenMetadata.info.mustChangePassword)),
+			createdToken: readValue(tokenMetadata.info.createdToken),
+			expieredToken: readValue(tokenMetadata.info.expieredToken),
+		};
+	}
+
+	private _getTokenExpirationTime(actor: ITokenActor, tokenData?: any): string {
+		switch (actor) {
+			case "user":
+				return `${tokenData?.mustChangePassword ? getPasswordChangeTokenTtlSeconds() : getUserTokenTtlSeconds()}s`;
+			case "application":
+			case "app":
+				return `${getApplicationTokenTtlSeconds()}s`;
+			case "code":
+				return `${getCodeTokenTtlSeconds()}s`;
 		}
 	}
 }

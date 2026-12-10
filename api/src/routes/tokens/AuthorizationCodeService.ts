@@ -2,6 +2,7 @@ import { SPINAL_RELATION_PTR_LST_TYPE, SpinalContext, SpinalNode } from "spinal-
 import SpinalMiddleware from "../../spinalMiddleware";
 import { AUTHORIZATION_CODE_CONTEXT_NAME, AUTHORIZATION_CODE_CONTEXT_TO_NODE_RELATION_NAME, AUTHORIZATION_CODE_CONTEXT_TYPE, AUTHORIZATION_CODE_TYPE } from "../../constant";
 import { AuthorizationCode, Client, User } from "@node-oauth/oauth2-server";
+import { getAuthorizationCodeTtlSeconds, hasValidStoredLifetime } from "../../security/tokenLifetime";
 
 export class AuthorizationCodeService {
 	private static _instance: AuthorizationCodeService;
@@ -20,6 +21,7 @@ export class AuthorizationCodeService {
 		const graph = await SpinalMiddleware.getInstance().getGraph();
 		this.context = await graph.getContext(AUTHORIZATION_CODE_CONTEXT_NAME);
 		if (!this.context) this.context = await graph.addContext(new SpinalContext(AUTHORIZATION_CODE_CONTEXT_NAME, AUTHORIZATION_CODE_CONTEXT_TYPE));
+		await this.purgeInvalidCodes();
 		return this.context;
 	}
 
@@ -27,6 +29,7 @@ export class AuthorizationCodeService {
 		const node = new SpinalNode(code.authorizationCode, AUTHORIZATION_CODE_TYPE);
 		node.info.add_attr({
 			expiresAt: code.expiresAt.getTime(),
+			createdAt: Date.now(),
 			redirectUri: code.redirectUri,
 			scope: code.scope || [],
 			authorizationCode: code.authorizationCode,
@@ -52,6 +55,18 @@ export class AuthorizationCodeService {
 
 	public async getAuthorizationCode(authorizationCode: string): Promise<SpinalNode | undefined> {
 		const nodes = await this.context.getChildren(AUTHORIZATION_CODE_CONTEXT_TO_NODE_RELATION_NAME);
-		return nodes.find((node) => node.info?.authorizationCode?.get() === authorizationCode);
+		const node = nodes.find((item) => item.info?.authorizationCode?.get() === authorizationCode);
+		if (!node) return;
+		if (hasValidStoredLifetime(node.info.createdAt?.get(), node.info.expiresAt?.get(), getAuthorizationCodeTtlSeconds())) return node;
+
+		await node.removeFromGraph();
+		return;
+	}
+
+	public async purgeInvalidCodes(): Promise<number> {
+		const nodes = await this.context.getChildren(AUTHORIZATION_CODE_CONTEXT_TO_NODE_RELATION_NAME);
+		const invalid = nodes.filter((node) => !hasValidStoredLifetime(node.info.createdAt?.get(), node.info.expiresAt?.get(), getAuthorizationCodeTtlSeconds()));
+		await Promise.all(invalid.map((node) => node.removeFromGraph()));
+		return invalid.length;
 	}
 }

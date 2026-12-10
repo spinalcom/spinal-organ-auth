@@ -2,6 +2,7 @@ import { SPINAL_RELATION_PTR_LST_TYPE, SpinalContext, SpinalNode } from "spinal-
 import SpinalMiddleware from "../../spinalMiddleware";
 import { REFRESH_TOKEN_CONTEXT_NAME, REFRESH_TOKEN_CONTEXT_TO_NODE_RELATION_NAME, REFRESH_TOKEN_CONTEXT_TYPE, REFRESH_TOKEN_TYPE } from "../../constant";
 import { Token, Client, User, RefreshToken } from "@node-oauth/oauth2-server";
+import { getRefreshTokenTtlSeconds, hasValidStoredLifetime } from "../../security/tokenLifetime";
 
 export class RefreshTokenService {
 	private static _instance: RefreshTokenService;
@@ -20,6 +21,7 @@ export class RefreshTokenService {
 		const graph = await SpinalMiddleware.getInstance().getGraph();
 		this.context = await graph.getContext(REFRESH_TOKEN_CONTEXT_NAME);
 		if (!this.context) this.context = await graph.addContext(new SpinalContext(REFRESH_TOKEN_CONTEXT_NAME, REFRESH_TOKEN_CONTEXT_TYPE));
+		await this.purgeInvalidTokens();
 		return this.context;
 	}
 
@@ -32,6 +34,7 @@ export class RefreshTokenService {
 		node.info.add_attr({
 			refreshToken: token.refreshToken,
 			refreshTokenExpiresAt: token.refreshTokenExpiresAt.getTime(),
+			createdAt: Date.now(),
 			scope: token.scope || [],
 			client,
 			user,
@@ -51,8 +54,37 @@ export class RefreshTokenService {
 		}
 	}
 
+	public async revokeUserRefreshTokens(userId: string): Promise<number> {
+		const context = this.context || await this.init();
+		const nodes = await context.getChildren(REFRESH_TOKEN_CONTEXT_TO_NODE_RELATION_NAME);
+		const matchingTokens = nodes.filter((node) => node.info?.user?.get?.()?.id === userId);
+		const removed = await Promise.all(
+			matchingTokens.map(async (node) => {
+				try {
+					await node.removeFromGraph();
+					return true;
+				} catch (error) {
+					return false;
+				}
+			}),
+		);
+		return removed.filter(Boolean).length;
+	}
+
 	public async getRefreshToken(refreshToken: string): Promise<SpinalNode | undefined> {
 		const nodes = await this.context.getChildren(REFRESH_TOKEN_CONTEXT_TO_NODE_RELATION_NAME);
-		return nodes.find((node) => node.info.refreshToken?.get() === refreshToken);
+		const node = nodes.find((item) => item.info.refreshToken?.get() === refreshToken);
+		if (!node) return;
+		if (hasValidStoredLifetime(node.info.createdAt?.get(), node.info.refreshTokenExpiresAt?.get(), getRefreshTokenTtlSeconds())) return node;
+
+		await node.removeFromGraph();
+		return;
+	}
+
+	public async purgeInvalidTokens(): Promise<number> {
+		const nodes = await this.context.getChildren(REFRESH_TOKEN_CONTEXT_TO_NODE_RELATION_NAME);
+		const invalid = nodes.filter((node) => !hasValidStoredLifetime(node.info.createdAt?.get(), node.info.refreshTokenExpiresAt?.get(), getRefreshTokenTtlSeconds()));
+		await Promise.all(invalid.map((node) => node.removeFromGraph()));
+		return invalid.length;
 	}
 }

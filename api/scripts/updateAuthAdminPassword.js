@@ -18,6 +18,7 @@ async function run() {
   const { prepareAuthAdminPassword, applyAuthAdminPassword } = require("../dist/security/authAdminPassword");
   const { generateInitialPassword } = require("../dist/security/generatedCredentials");
   const { UserService } = require("../dist/routes/authUser/userService");
+  const { TokensService } = require("../dist/routes/tokens/tokenService");
   const { SpinalEventEmitter } = require("spinal-core-connectorjs");
   const users = await UserService.getInstance().getUserNodes(AUTH_ADMIN_NAME);
   const authAdmins = users.filter((user) => user.info.userName?.get() === AUTH_ADMIN_NAME);
@@ -35,6 +36,7 @@ async function run() {
 
   const saveCompleted = SpinalEventEmitter.getInstance().waitEvt("spinalhub:send:response:end");
   await applyAuthAdminPassword(authAdmin, newPassword);
+  await TokensService.getInstance().revokeUserTokens(authAdmin.getId().get());
   let timeout;
   try {
     await Promise.race([

@@ -83,13 +83,15 @@ describe("platform authentication access", () => {
 
 	it("rejects an existing user token when the requested platform profile is missing", async () => {
 		const tokenService = TokensService.getInstance();
+		const now = Math.floor(Date.now() / 1000);
+		const scalar = (value) => ({ get: () => value });
 		const originals = {
 			decodeToken: tokenService.decodeToken,
 			getTokenNode: tokenService.getTokenNode,
 			getUserProfileByToken: tokenService.getUserProfileByToken,
 		};
-		tokenService.decodeToken = async () => ({ userId: "user-id", iat: 1, exp: 2 });
-		tokenService.getTokenNode = async () => ({ info: { userId: { get: () => "user-id" } } });
+		tokenService.decodeToken = async () => ({ actor: "user", userId: "user-id", iat: now - 60, exp: now + 3600 });
+		tokenService.getTokenNode = async () => ({ info: { actor: scalar("user"), userId: scalar("user-id"), createdToken: scalar(now - 60), expieredToken: scalar(now + 3600) } });
 		tokenService.getUserProfileByToken = async () => undefined;
 
 		try {

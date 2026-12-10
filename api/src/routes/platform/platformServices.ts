@@ -41,12 +41,23 @@ import loginService from "../loginServer/loginServerService";
 import axios from "axios";
 import { validatePlatformCreationPayload, validatePlatformUpdatePayload } from "./platformPayloadValidation";
 import { generateClientId, generateClientSecret } from "../../security/generatedCredentials";
+import { canRenewBosAdminToken, getBosAdminTokenTtlSeconds, hasValidBosAdminTokenLifetime } from "../../security/tokenLifetime";
+import { getPlatformScopes } from "../../scopes";
+import { randomUUID } from "crypto";
+import type { BosRequestOperation } from "./platform.model";
+import { PlatformSecretAttempts } from "../../security/platformSecretAttempts";
+
+const BOS_REQUEST_TOKEN_TTL_SECONDS = 60;
+const BOS_REQUEST_TOKEN_ISSUER = "spinal-organ-auth";
+const BOS_REQUEST_TOKEN_ACTOR = "auth-to-bos";
 const bcrypt = require("bcrypt");
 
 export class PlatformService {
 	static instance: PlatformService;
 	public platFormContext: SpinalContext | null = null;
 	public registerKeyContext: SpinalContext | null = null;
+	public platformSecretAttempts = new PlatformSecretAttempts();
+	private dummySecretHash?: Promise<string>;
 
 	private constructor() {}
 
@@ -95,7 +106,7 @@ export class PlatformService {
 			}
 			const clientId = generateClientId();
 			const clientSecret = generateClientSecret();
-			const creationParams = { ...platformCreationParms, clientId, clientSecret: await bcrypt.hash(clientSecret, 10) };
+			const creationParams = { ...platformCreationParms, clientId, clientSecret: await bcrypt.hash(clientSecret, 10), scope: getPlatformScopes() };
 			await this._assertPlatformUniqueness(creationParams);
 			await this._assertLoginServersExist(platformCreationParms.loginServerIds);
 			const _platformCreationParms = this._formatPlatformCreationParams(creationParams);
@@ -227,12 +238,68 @@ export class PlatformService {
 
 	public async updatePlatformToken(platformCredential: { clientId: string; token: string }): Promise<string> {
 		const client = await this.getPlatformByClientId(platformCredential.clientId);
-		const lastToken = client?.info?.TokenBosAdmin?.get();
+		if (!client || client.info.TokenBosAdmin?.get() !== platformCredential.token) throw new OperationError("UNAUTHORIZED", HttpStatusCode.UNAUTHORIZED);
 
-		if (lastToken !== platformCredential.token) throw new OperationError("UNAUTHORIZED", HttpStatusCode.UNAUTHORIZED);
+		let decoded: any;
+		try {
+			decoded = TokensService.getInstance().decodeToken(platformCredential.token, true);
+		} catch (error) {
+			throw new OperationError("UNAUTHORIZED", HttpStatusCode.UNAUTHORIZED);
+		}
+		if (!canRenewBosAdminToken(decoded, client.getName().get())) throw new OperationError("UNAUTHORIZED", HttpStatusCode.UNAUTHORIZED);
 
-		const token = this.generateTokenBosAdmin(client?.getName()?.get());
-		client?.info?.mod_attr("TokenBosAdmin", token);
+		return this._issuePlatformToken(client);
+	}
+
+	// Public route (no token: it is how BOS gets one back), authenticated by the client secret only:
+	// failures are counted (429 once locked) and logged, and an unknown client id costs the same bcrypt
+	// comparison as a known one so the response time does not reveal which client ids exist.
+	public async renewPlatformTokenWithClientSecret({ clientId, clientSecret }: IRegisterParams, ip: string = "unknown"): Promise<string> {
+		const attemptKey = typeof clientId === "string" ? clientId.slice(0, 128) : "";
+		const retryAfter = this.platformSecretAttempts.retryAfterSeconds(attemptKey, ip);
+		if (retryAfter > 0) throw Object.assign(new OperationError("TOO_MANY_ATTEMPTS", HttpStatusCode.TOO_MANY_REQUESTS), { retryAfter });
+
+		const validInput = typeof clientId === "string" && !!clientId && typeof clientSecret === "string" && !!clientSecret && Buffer.byteLength(clientSecret) <= 72;
+		const client = validInput ? await this.getPlatformByClientId(clientId) : undefined;
+		const storedSecret = client?.info.clientSecret?.get();
+		const secretMatches = validInput && storedSecret
+			? await this._verifyClientSecret(clientSecret, storedSecret)
+			: await this._compareWithDummySecret(validInput ? clientSecret : "");
+
+		if (!client || !secretMatches || client.info.statusPlatform?.get() !== statusPlatform.connected) {
+			this.platformSecretAttempts.registerFailure(attemptKey, ip);
+			await LogsService.getInstance()
+				.createLog(client, PLATFORM_LOG_CATEGORY_NAME, EVENTS_NAMES.UPDATE_TOKEN, EVENTS_REQUEST_NAMES.UPDATE_TOKEN_NOT_VALID, "platform token renewal refused: invalid client credentials")
+				.catch((error) => console.error("cannot log the refused platform token renewal:", error?.message));
+			throw new OperationError("UNAUTHORIZED", HttpStatusCode.UNAUTHORIZED);
+		}
+		this.platformSecretAttempts.registerSuccess(attemptKey, ip);
+
+		const currentToken = client.info.TokenBosAdmin?.get();
+		if (currentToken) {
+			try {
+				const decoded = TokensService.getInstance().decodeToken(currentToken);
+				if (decoded.actor === "platform" && decoded.platformName === client.getName().get()
+					&& hasValidBosAdminTokenLifetime(decoded) && decoded.exp > Math.floor(Date.now() / 1000) + 5) {
+					return currentToken;
+				}
+			} catch (error) {
+				if (!(error instanceof jwt.JsonWebTokenError)) throw error;
+			}
+		}
+
+		return this._issuePlatformToken(client);
+	}
+
+	// hash of a random value, made once, with the cost used for the stored client secrets
+	private _compareWithDummySecret(candidate: string): Promise<boolean> {
+		if (!this.dummySecretHash) this.dummySecretHash = bcrypt.hash(randomUUID(), 10);
+		return this.dummySecretHash.then((hash: string) => bcrypt.compare(candidate, hash)).then(() => false);
+	}
+
+	private async _issuePlatformToken(client: SpinalNode): Promise<string> {
+		const token = this.generateTokenBosAdmin(client.getName().get());
+		client.info.mod_attr("TokenBosAdmin", token);
 		await LogsService.getInstance().createLog(client, PLATFORM_LOG_CATEGORY_NAME, EVENTS_NAMES.UPDATE_TOKEN, EVENTS_REQUEST_NAMES.UPDATE_TOKEN_VALID, "platform token updated", { changedFields: ["TokenBosAdmin"] });
 		return token;
 	}
@@ -299,19 +366,64 @@ export class PlatformService {
 		};
 	}
 
-	public generateTokenBosAdmin(plateformInfo: any) {
+	public generateTokenBosAdmin(platformInfo: any) {
 		const secret = TokensService.getInstance().generateTokenKey();
+		const platformName = typeof platformInfo === "string" ? platformInfo : platformInfo?.name;
+		if (!platformName) throw new OperationError("INVALID_PLATFORM_NAME", HttpStatusCode.BAD_REQUEST);
 
-		let token = jwt.sign(
+		return jwt.sign(
 			{
-				...plateformInfo,
-				platformName: plateformInfo.name,
+				...(typeof platformInfo === "object" && platformInfo !== null ? platformInfo : {}),
+				platformName,
+				actor: "platform",
 			},
 			secret,
-			{ expiresIn: "50y" },
+			{ expiresIn: getBosAdminTokenTtlSeconds() },
 		);
-		// let decodedToken = jwt_decode(token);
-		return token;
+	}
+
+	public ensurePlatformScopes(platforms: SpinalNode[]): number {
+		let updated = 0;
+		const requiredScopes = getPlatformScopes();
+
+		for (const platform of platforms) {
+			const value = platform.info?.scope?.get?.();
+			const currentScopes = Array.isArray(value)
+				? value.filter((scope): scope is string => typeof scope === "string" && scope.length > 0)
+				: typeof value === "string"
+					? value.split(" ").map((scope) => scope.trim()).filter(Boolean)
+					: [];
+			const mergedScopes = Array.from(new Set([...currentScopes, ...requiredScopes]));
+			if (mergedScopes.length === currentScopes.length && mergedScopes.every((scope, index) => scope === currentScopes[index])) continue;
+
+			if (platform.info.scope?.set) platform.info.scope.set(mergedScopes);
+			else platform.info.add_attr("scope", mergedScopes);
+			updated += 1;
+		}
+
+		return updated;
+	}
+
+	public async revokeOverlongBosAdminTokens(): Promise<number> {
+		const platforms = await this.getPlatformsNodes();
+		let revoked = 0;
+
+		for (const platform of platforms) {
+			const token = platform.info.TokenBosAdmin?.get();
+			if (!token) continue;
+
+			try {
+				const decoded = TokensService.getInstance().decodeToken(token, true);
+				if (hasValidBosAdminTokenLifetime(decoded) || canRenewBosAdminToken(decoded, platform.getName().get())) continue;
+			} catch (error) {
+				// Invalid stored credentials must be revoked as well.
+			}
+
+			platform.info.TokenBosAdmin.set("");
+			revoked += 1;
+		}
+
+		return revoked;
 	}
 
 	public async registerNewPlatform(object: IRegisterParams): Promise<IPlatform | string> {
@@ -340,7 +452,15 @@ export class PlatformService {
 
 		const jsonData = this._validateRegisterUpdateJsonData(updateParams?.jsonData);
 
-		if (platform.info.TokenBosAdmin?.get() === updateParams.TokenBosAdmin) {
+		let authenticatedPlatform: SpinalNode;
+		try {
+			authenticatedPlatform = await TokensService.getInstance().checkIfItsPlatformToken(updateParams.TokenBosAdmin);
+		} catch (error) {
+			await LogsService.getInstance().createLog(platform, PLATFORM_LOG_CATEGORY_NAME, EVENTS_NAMES.PUSH_DATA, EVENTS_REQUEST_NAMES.PUSH_DATA_NOT_VALID, "Push Data Invalid Token");
+			throw error;
+		}
+
+		if (authenticatedPlatform.getId().get() === platform.getId().get()) {
 			// Update existing organ list.
 			const oldOrgans = await platform.getChildren("HasOrgan");
 			await updateOrganProfile(oldOrgans, platform, jsonData.organList);
@@ -353,10 +473,6 @@ export class PlatformService {
 			await updateAppUserProfile(oldAppProfileList, platform, jsonData.appProfileList, "appProfile");
 
 			platform.info.mod_attr("lastSyncTime", Date.now());
-			if (updateParams.TokenAdminBos && !platform.info?.TokenAdminBos?.get())
-				// if the token is not already set
-				await this.updateTokenAdminBosInGraph(platform, updateParams.TokenAdminBos);
-
 			await LogsService.getInstance().createLog(platform, PLATFORM_LOG_CATEGORY_NAME, EVENTS_NAMES.PUSH_DATA, EVENTS_REQUEST_NAMES.PUSH_DATA, "Push Data Valid ", { changedFields: ["organList", "userProfileList", "appProfileList", "lastSyncTime"] });
 			return;
 		}
@@ -379,34 +495,64 @@ export class PlatformService {
 		return { organList, userProfileList, appProfileList };
 	}
 
-	public sendTokenAdminBosUpdatingRequest(platformId: string) {}
+	private _createBosRequestAuthorization(platform: SpinalNode, operation: BosRequestOperation): string {
+		const token = jwt.sign({ actor: BOS_REQUEST_TOKEN_ACTOR, operation }, TokensService.getInstance().generateTokenKey(), {
+			algorithm: "HS256",
+			audience: platform.getId().get(),
+			issuer: BOS_REQUEST_TOKEN_ISSUER,
+			expiresIn: BOS_REQUEST_TOKEN_TTL_SECONDS,
+			jwtid: randomUUID(),
+		});
+		return `AuthPlatform ${token}`;
+	}
+
+	public verifyBosRequestToken(token: string, platformId: string, operation: BosRequestOperation): boolean {
+		try {
+			const claims = jwt.verify(token, TokensService.getInstance().generateTokenKey(), {
+				algorithms: ["HS256"],
+				audience: platformId,
+				issuer: BOS_REQUEST_TOKEN_ISSUER,
+				maxAge: BOS_REQUEST_TOKEN_TTL_SECONDS,
+			});
+			const now = Math.floor(Date.now() / 1000);
+			return typeof claims === "object" && claims.actor === BOS_REQUEST_TOKEN_ACTOR && claims.operation === operation
+				&& typeof claims.iat === "number" && claims.iat <= now && typeof claims.exp === "number"
+				&& claims.exp - claims.iat <= BOS_REQUEST_TOKEN_TTL_SECONDS;
+		} catch (error) {
+			if (error instanceof jwt.JsonWebTokenError) return false;
+			throw error;
+		}
+	}
 
 	public async sendUpdatePlatformDataRequest(plateformId: string) {
 		const [plateform] = await this.getPlatformsNodes(plateformId);
-		const token = plateform?.info?.TokenAdminBos?.get();
-		const tempUrl = plateform?.info?.updateUrl?.get();
+		const apiUrl = plateform?.info?.url?.get();
+		const url = plateform?.info?.updateUrl?.get() || (apiUrl && `${apiUrl.replace(/\/+$/, "")}/api/v1/update_data`);
 
-		let url = tempUrl || plateform?.info?.url?.get();
-
-		if (!token || !url) {
+		if (!url || plateform.info.statusPlatform?.get() !== statusPlatform.connected) {
 			throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
 		}
 
-		return axios.put(url, {}, { headers: { Authorization: `Bearer ${token}` } }).then((result) => {
+		const authorization = this._createBosRequestAuthorization(plateform, "sync");
+		return axios.put(url, {}, { headers: { Authorization: authorization }, timeout: 15_000, maxRedirects: 0 }).then(() => {
 			plateform.info.mod_attr("lastSyncTime", Date.now());
-			return plateform.info.get();
+			return this._formatPlatform(plateform);
 		});
 	}
 
 	public async getPlatformLoginConfig(url: string, clientUrl: string): Promise<{ cookieName: string; clientUrl: string } | undefined> {
-		const platform = await this.getPlateformByApiUrl(url);
-		if (!platform) return undefined;
+		const apiUrl = url.replace(/\/+$/, "");
+		const platforms = await this.getPlatformsNodes();
+		const platform = platforms.find((entry) => entry.info.url?.get()?.replace(/\/+$/, "") === apiUrl);
+		if (!platform || platform.info.statusPlatform?.get() !== statusPlatform.connected) return undefined;
 
-		const token = platform.info.TokenAdminBos?.get();
+		const authorization = this._createBosRequestAuthorization(platform, "login-config");
 		return axios
-			.get(`${url}/api/v1/get_bos_cookie_name`, {
-				headers: { Authorization: `Bearer ${token}` },
+			.get(`${apiUrl}/api/v1/get_bos_cookie_name`, {
+				headers: { Authorization: authorization },
 				params: { clientUrl },
+				timeout: 10_000,
+				maxRedirects: 0,
 			})
 			.then((result) => {
 				const cookieName = result.data?.name;
@@ -418,7 +564,10 @@ export class PlatformService {
 				if (!["http:", "https:"].includes(parsedClientUrl.protocol)) return undefined;
 				return { cookieName, clientUrl: clientUrl.replace(/\/$/, "") };
 			})
-			.catch(() => undefined);
+			.catch((error: unknown) => {
+				console.warn("BOS login configuration request failed:", axios.isAxiosError(error) ? error.response?.status || error.code : "invalid response");
+				return undefined;
+			});
 	}
 
 	public async getPlatformCookieName(url: string): Promise<string | undefined> {
@@ -426,17 +575,6 @@ export class PlatformService {
 		const clientUrl = platform?.info.vueClientUrl?.get();
 		if (!clientUrl) return undefined;
 		return this.getPlatformLoginConfig(url, clientUrl).then((config) => config?.cookieName);
-	}
-
-	public async updateTokenAdminBosInGraph(platform: string | SpinalNode, token: string): Promise<string> {
-		if (typeof platform === "string") {
-			const [platformNode] = await this.getPlatformsNodes(platform);
-			platform = platformNode;
-		}
-		if (!token) return "";
-
-		platform.info.mod_attr("TokenAdminBos", token.trim());
-		return token;
 	}
 
 	public async getPlateformLogs(id: string): Promise<IPlatformLogs[]> {
@@ -538,7 +676,6 @@ export class PlatformService {
 			vueClientUrl: platform.info.vueClientUrl?.get(),
 			address: platform.info.address?.get(),
 			TokenBosAdmin: platform.info.TokenBosAdmin?.get(),
-			TokenAdminBos: platform.info.TokenAdminBos?.get(),
 			idPlatformOfAdmin: platform.info.idPlatformOfAdmin?.get(),
 			clientId: platform.info.clientId?.get(),
 			lastSyncTime: platform.info.lastSyncTime?.get(),

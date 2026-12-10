@@ -232,6 +232,7 @@ const translations = {
     "The current client secret will be invalidated immediately. The new secret will only be shown once.": "Le client secret actuel sera immédiatement invalidé. Le nouveau secret ne sera affiché qu’une seule fois.",
     "Rotate client secret": "Renouveler le client secret",
     "New client secret": "Nouveau client secret",
+    "For an existing BOS, open the authentication platform settings in BOS and select Configure client secret. Do not register the platform again.": "Pour un BOS existant, ouvrez les paramètres de la plateforme d’authentification dans BOS et sélectionnez Configurer le secret client. Ne réenregistrez pas la plateforme.",
     "Client secret rotated. Copy it now; it will not be shown again.": "Client secret renouvelé. Copiez-le maintenant, il ne sera plus affiché.",
     'Delete platform "{platform}"? This action cannot be undone.': "Supprimer la plateforme « {platform} » ? Cette action est irréversible.",
     "Delete platform": "Suppression de la plateforme",

@@ -108,3 +108,8 @@ cert
 
 # Local validation plans and results
 **/.tsupgrader/
+
+**/postman*
+
+reports
+.auth-admin-initial-password

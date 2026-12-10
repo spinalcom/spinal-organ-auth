@@ -120,4 +120,46 @@ describe("HttpOnly session controllers", () => {
         assert.equal(clearCalls[0][0], AUTH_COOKIE_NAME);
         assert.equal(clearCalls[0][1].httpOnly, true);
     });
+
+    it("revokes the Bearer token presented to the logout route", async () => {
+        let revokedToken;
+        tokenService.removeToken = async (token) => {
+            revokedToken = token;
+            return true;
+        };
+        const clearCalls = [];
+        const request = {
+            headers: { authorization: "Bearer bearer-secret-jwt" },
+            body: {},
+            query: {},
+            res: { clearCookie: (...args) => clearCalls.push(args) },
+        };
+
+        const result = await new TokensController().logout(request);
+
+        assert.equal(revokedToken, "bearer-secret-jwt");
+        assert.deepEqual(result, { message: "Logged out" });
+        assert.equal(clearCalls[0][0], AUTH_COOKIE_NAME);
+    });
+
+    it("revokes the authenticated Bearer token instead of an unrelated cookie", async () => {
+        let revokedToken;
+        tokenService.removeToken = async (token) => {
+            revokedToken = token;
+            return true;
+        };
+        const request = {
+            headers: {
+                authorization: "Bearer bearer-secret-jwt",
+                cookie: `${AUTH_COOKIE_NAME}=cookie-secret-jwt`,
+            },
+            body: {},
+            query: {},
+            res: { clearCookie: () => undefined },
+        };
+
+        await new TokensController().logout(request);
+
+        assert.equal(revokedToken, "bearer-secret-jwt");
+    });
 });

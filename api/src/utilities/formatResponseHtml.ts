@@ -40,7 +40,7 @@ export async function sendResponseToClientUrl(res: any, platform: IPlatform, api
 
 	setAuthCookie(res, data.token, data.expieredToken, loginConfig.cookieName);
 	delete session.loginClientUrl;
-	return res.redirect(`${loginConfig.clientUrl}/login`);
+	return res.redirect(loginConfig.clientUrl);
 }
 
 export function formatResponseHtml(urlCallback: string, data: { [key: string]: any } | string) {

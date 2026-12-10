@@ -113,7 +113,7 @@ function Server(): express.Express {
 	app.get("/authorize", (req, res) => {
 		try {
 			const myRelativePath = path.resolve(authorizationPagePath, "index.ejs");
-			res.render(myRelativePath, { name: "Moussa" });
+			res.render(myRelativePath, { servers: "[]" });
 		} catch (error) {
 			console.error(error);
 			res.status(500).send("Internal Server Error");

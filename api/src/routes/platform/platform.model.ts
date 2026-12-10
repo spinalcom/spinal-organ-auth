@@ -180,4 +180,6 @@ export enum statusPlatform {
 	// "not registered" = "not registered",
 }
 
+export type BosRequestOperation = "sync" | "login-config";
+
 export interface IPlatformLogs extends ILog {}

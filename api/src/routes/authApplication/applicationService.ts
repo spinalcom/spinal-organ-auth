@@ -37,6 +37,7 @@ import { TokensService } from "../tokens/tokenService";
 import { updateProfileRelations } from "../platform/profileRelations";
 import { generateClientId, generateClientSecret } from "../../security/generatedCredentials";
 import { requirePlatformProfile } from "../../security/platformProfileAccess";
+import { getApplicationScopes } from "../../scopes";
 const bcrypt = require("bcrypt");
 
 export class ApplicationService {
@@ -78,6 +79,7 @@ export class ApplicationService {
 			clientSecret: await bcrypt.hash(clientSecret, 10),
 			redirectUri: applicationCreationParams.redirectUri || "",
 			grant_types: applicationCreationParams.grant_types || [],
+			scope: getApplicationScopes(),
 		};
 
 		const application = new SpinalNode(applicationCreationParams.name, APPLICATION_TYPE);
@@ -101,7 +103,7 @@ export class ApplicationService {
 
 		const platforms = await this._getApplicationPlatforms(app);
 		const platformList = requirePlatformProfile(this._formatPlatForms(platforms), platformId);
-		const tokenNode = await TokensService.getInstance().createToken(app, { applicationId: app.getId().get(), applicationName: app.getName().get() }, platformList, "application");
+		const tokenNode = await TokensService.getInstance().createToken(app, { applicationId: app.getId().get(), applicationName: app.getName().get() }, platformList, "application", getApplicationScopes());
 
 		await LogsService.getInstance().createLog(app, APPLICATION_LOG_CATEGORY_NAME, EVENTS_NAMES.CONNECTION, EVENTS_REQUEST_NAMES.LOGIN_VALID, EVENTS_REQUEST_NAMES.LOGIN_VALID);
 		return {
@@ -181,6 +183,7 @@ export class ApplicationService {
 
 		const clientSecret = generateClientSecret();
 		app.info.clientSecret.set(await bcrypt.hash(clientSecret, 10));
+		await TokensService.getInstance().revokeApplicationTokens(app.getId().get());
 		await LogsService.getInstance().createLog(app, APPLICATION_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, "client secret rotated", { changedFields: ["clientSecret"] });
 		return { clientId: app.info.clientId.get(), clientSecret };
 	}

@@ -57,19 +57,29 @@ export async function initUserService(contexts: SpinalContext[]) {
 		SpinalGraphService._addNode(context);
 		const childsContext = await context.getChildren(AUTH_SERVICE_USER_RELATION_NAME);
 		const findAdmin = childsContext.find((child) => child.info.userName.get() === AUTH_ADMIN_NAME);
+		const userService = UserService.getInstance();
 
 		if (!findAdmin) {
-			const userService = UserService.getInstance();
 			let res = await userService.createAuthAdmin();
 			if (res) {
 				console.log("Auth Admin created ...");
-				return res;
 			}
 		}
+
+		const users = await context.getChildren(AUTH_SERVICE_USER_RELATION_NAME);
+		const migratedUsers = userService.ensureUserScopes(users);
+		if (migratedUsers > 0) console.log(`Scopes initialized for ${migratedUsers} user(s)`);
 	}
 }
 
 export async function initPlatformService() {
+	const platformService = PlatformService.getInstance();
+	const platforms = await platformService.getPlatformsNodes();
+	const migratedPlatforms = platformService.ensurePlatformScopes(platforms);
+	if (migratedPlatforms > 0) console.log(`Scopes initialized for ${migratedPlatforms} platform(s)`);
+
+	const revokedTokens = await platformService.revokeOverlongBosAdminTokens();
+	if (revokedTokens > 0) console.warn(`${revokedTokens} expired or overlong BOS administrator token(s) revoked`);
 	// var plateformsService = PlatformService.getInstance();
 	// var plateforms = await plateformsService.getPlateforms();
 	// if (plateforms.length === 0) {
@@ -79,7 +89,7 @@ export async function initPlatformService() {
 	// 		return res;
 	// 	}
 	// }
-	return;
+	return revokedTokens;
 }
 
 export async function createOrGetRegisterKey(contexts: SpinalContext[]) {

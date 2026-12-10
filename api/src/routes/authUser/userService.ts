@@ -34,12 +34,12 @@ const bcrypt = require("bcrypt");
 import { PlatformService } from "../platform/platformServices";
 import { TokensService } from "../tokens/tokenService";
 import { updateProfileRelations } from "../platform/profileRelations";
-import { getUserScopes } from "../../scopes";
+import { getPasswordChangeScopes, getUserScopes } from "../../scopes";
 import { getPasswordPolicyError } from "./passwordPolicy";
 import { getLoginSecurityConfig, LoginAttemptState, normalizeLoginAttemptState, registerFailedLogin } from "./loginAttemptPolicy";
 import { validateUserCreationPayload, validateUserUpdatePayload } from "./userPayloadValidation";
 import { generateInitialPassword } from "../../security/generatedCredentials";
-import { applyAuthAdminPassword } from "../../security/authAdminPassword";
+import { applyAuthAdminPassword, AUTH_ADMIN_INITIAL_PASSWORD_FILE, writeInitialAuthAdminPassword } from "../../security/authAdminPassword";
 import { requirePlatformProfile } from "../../security/platformProfileAccess";
 
 type ValidatedUserCreationParams = IUserCreationParams & { password: string; mustChangePassword: boolean };
@@ -161,7 +161,8 @@ export class UserService {
 			throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
 		}
 
-		const scopes = getUserScopes();
+		const mustChangePassword = Boolean(user.info?.mustChangePassword?.get?.());
+		const scopes = mustChangePassword ? getPasswordChangeScopes() : this.getEffectiveUserScopes(user);
 		const platformList = requirePlatformProfile(await this.getUserPlatformList(user, platformId), platformId);
 		const tokenData = await this._generateTokenData(platformList, user, platformId || "");
 
@@ -276,6 +277,7 @@ export class UserService {
 		if (typeof requestBody.mustChangePassword === "boolean") {
 			if (user.info.mustChangePassword) user.info.mustChangePassword.set(requestBody.mustChangePassword);
 			else user.info.add_attr("mustChangePassword", requestBody.mustChangePassword);
+			if (requestBody.mustChangePassword) await TokensService.getInstance().revokeUserTokens(user.getId().get());
 		}
 
 		const oldUserProfileList = await user.getChildren(AUTH_SERVICE_USER_PROFILE_RELATION_NAME);
@@ -293,19 +295,20 @@ export class UserService {
 	/**
 	 * updateUserPassword
 	 */
-	public async updateUserPassword(userName: string, requestBody: IUpdateUserPassword) {
+	public async updateUserPassword(userName: string, requestBody: IUpdateUserPassword, allowAuthAdminPassword: boolean = false) {
 		this._assertPasswordCoherence(requestBody.newPassword, userName);
 
 		const itsComeFromAuthAdmin = Boolean(requestBody.authAdminPassword);
 		let userFound: SpinalNode | null | undefined;
 
 		if (itsComeFromAuthAdmin) {
-			const authUser = await this.getUserByCredentials(AUTH_ADMIN_NAME, requestBody.authAdminPassword || "", true);
+			if (!allowAuthAdminPassword) throw new OperationError("UNAUTHORIZED ROLE", HttpStatusCode.FORBIDDEN);
+			const authUser = await this.getUserByCredentials(AUTH_ADMIN_NAME, requestBody.authAdminPassword || "", true, true, true);
 			if (!authUser) throw new OperationError("ERROR_PASSWORD", HttpStatusCode.FORBIDDEN);
 			const users = await this.getUserNodes(userName);
 			userFound = users[0];
 		} else {
-			userFound = await this.getUserByCredentials(userName, requestBody.userLastPassword || "", false);
+			userFound = await this.getUserByCredentials(userName, requestBody.userLastPassword || "", false, true, true);
 		}
 
 		if (!userFound) throw new OperationError("ERROR_PASSWORD", HttpStatusCode.FORBIDDEN);
@@ -316,6 +319,7 @@ export class UserService {
 
 		if (userFound.info.mustChangePassword) userFound.info.mustChangePassword.set(itsComeFromAuthAdmin);
 		else userFound.info.add_attr("mustChangePassword", itsComeFromAuthAdmin);
+		await TokensService.getInstance().revokeUserTokens(userFound.getId().get());
 
 		await LogsService.getInstance().createLog(userFound, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, "password changed", { changedFields: ["password", "mustChangePassword"] });
 		return this._formatUser(userFound);
@@ -335,6 +339,7 @@ export class UserService {
 		this._resetLoginAttemptState(user);
 		if (user.info.mustChangePassword) user.info.mustChangePassword.set(true);
 		else user.info.add_attr("mustChangePassword", true);
+		await TokensService.getInstance().revokeUserTokens(user.getId().get());
 
 		await LogsService.getInstance().createLog(user, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, "temporary password generated", { changedFields: ["password", "mustChangePassword"] });
 		return { userName, temporaryPassword };
@@ -350,7 +355,7 @@ export class UserService {
 
 	async createAuthAdmin(): Promise<IUser> {
 		try {
-			const password = this.getAuthPassword();
+			const password = generateInitialPassword();
 			this._assertPasswordCoherence(password, AUTH_ADMIN_NAME);
 			const hash = await bcrypt.hash(password, 10);
 
@@ -370,6 +375,8 @@ export class UserService {
 
 			const context = await this.getUserListContext();
 			await context.addChildInContext(authAdminNode, AUTH_SERVICE_USER_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context);
+			writeInitialAuthAdminPassword(password);
+			console.log(`Auth administrator created; its initial password is in ${AUTH_ADMIN_INITIAL_PASSWORD_FILE}`);
 
 			await LogsService.getInstance().createLog(authAdminNode, ADMIN_LOG_CATEGORY_NAME, EVENTS_NAMES.CREATE, EVENTS_REQUEST_NAMES.CREATE_VALID, EVENTS_REQUEST_NAMES.CREATE_VALID, { changedFields: ["userName", "password"] });
 			return authAdminNode.info.get();
@@ -397,6 +404,7 @@ export class UserService {
 		}
 
 		await applyAuthAdminPassword(user, requestBody.newPassword);
+		await TokensService.getInstance().revokeUserTokens(user.getId().get());
 
 		const keys: (keyof IAuthAdminUpdateParams)[] = ["email", "telephone", "info"];
 
@@ -411,7 +419,7 @@ export class UserService {
 
 	public async getAuthAdmin(): Promise<IUser> {
 		const [user] = await this.getUserNodes(AUTH_ADMIN_NAME);
-		if (user) return user.info.get();
+		if (user) return this._formatUser(user);
 
 		throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
 	}
@@ -444,6 +452,22 @@ export class UserService {
 		if (!userId) return users;
 
 		return users.filter((user) => user.info.userName?.get() === userId || user.getId().get() === userId);
+	}
+
+	public ensureUserScopes(users: SpinalNode[]): number {
+		let updated = 0;
+		for (const user of users) {
+			const isAuthAdmin = user.info?.userName?.get?.() === AUTH_ADMIN_NAME;
+			const requiredScopes = isAuthAdmin ? [SCOPES.authAdmin] : getUserScopes();
+			const currentScopes = this._readScopes(user.info?.scope?.get?.());
+			const mergedScopes = Array.from(new Set([...currentScopes, ...requiredScopes]));
+
+			if (mergedScopes.length === currentScopes.length && mergedScopes.every((scope, index) => scope === currentScopes[index])) continue;
+			if (user.info.scope?.set) user.info.scope.set(mergedScopes);
+			else user.info.add_attr("scope", mergedScopes);
+			updated += 1;
+		}
+		return updated;
 	}
 
 	private async _getUserPlatforms(user: SpinalNode): Promise<{ platform: SpinalNode | undefined; profile: SpinalNode }[]> {
@@ -509,7 +533,19 @@ export class UserService {
 			failedLoginAttempts: 0,
 			lockedUntil: 0,
 			password: hash,
+			scope: getUserScopes(),
 		};
+	}
+
+	private getEffectiveUserScopes(user: SpinalNode): string[] {
+		const scopes = this._readScopes(user.info?.scope?.get?.());
+		return scopes.length > 0 ? scopes : getUserScopes();
+	}
+
+	private _readScopes(value: unknown): string[] {
+		if (Array.isArray(value)) return value.filter((scope): scope is string => typeof scope === "string" && scope.length > 0);
+		if (typeof value === "string") return value.split(" ").map((scope) => scope.trim()).filter(Boolean);
+		return [];
 	}
 
 	private async _generateTokenData(platformList: UserPlatformDetails[], user: SpinalNode, platformId: string) {
@@ -519,6 +555,7 @@ export class UserService {
 		const tokenData = {
 			userId: user.getId().get(),
 			userName: user.info.userName.get(),
+			mustChangePassword: Boolean(user.info?.mustChangePassword?.get?.()),
 			platformId,
 			...(platform && {
 				profile: {
@@ -552,11 +589,6 @@ export class UserService {
 			userType: user.info.userType.get(),
 			platformList: platformList || [],
 		};
-	}
-
-	private getAuthPassword() {
-		const password = process.env.AUTH_ADMIN_PASSWORD;
-		return password;
 	}
 
 	private _assertPasswordCoherence(password: unknown, userName?: string): void {

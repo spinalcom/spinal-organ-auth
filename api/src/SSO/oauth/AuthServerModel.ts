@@ -8,6 +8,7 @@ import { getScope } from "./utils";
 import { PlatformService } from "../../routes/platform/platformServices";
 import { SpinalNode } from "spinal-model-graph";
 import { PLATFORM_TYPE } from "../../constant";
+import { hasValidTokenLifetime } from "../../security/tokenLifetime";
 
 type PlatformClient = Client & { platformId?: string };
 
@@ -61,10 +62,23 @@ export class AuthServerModel implements AuthorizationCodeModel, ClientCredential
 		if (!tokenNode) return null;
 
 		const expireDate = tokenNode.info.expieredToken.get();
+		const metadata = {
+			actor: tokenNode.info.actor?.get(),
+			userId: tokenNode.info.userId?.get(),
+			applicationId: tokenNode.info.applicationId?.get(),
+			mustChangePassword: Boolean(tokenNode.info.mustChangePassword?.get?.()),
+			createdToken: tokenNode.info.createdToken?.get(),
+			expieredToken: expireDate,
+		};
+		if (!hasValidTokenLifetime(metadata, undefined)) {
+			await TokensService.getInstance().removeToken(tokenNode);
+			return null;
+		}
+		const expirationInMilliseconds = expireDate > 10_000_000_000 ? expireDate : expireDate * 1000;
 		return {
 			authType: tokenNode.info?.authType?.get(),
 			accessToken: tokenNode.info.token.get(),
-			accessTokenExpiresAt: (expireDate && new Date(expireDate * 1000)) || null,
+			accessTokenExpiresAt: (expireDate && new Date(expirationInMilliseconds)) || null,
 			client: tokenNode.info?.client?.get() || {},
 			user: tokenNode.info?.user?.get() || {},
 			...(tokenNode.info.scope && { scope: tokenNode.info.scope.get() }),
@@ -85,6 +99,7 @@ export class AuthServerModel implements AuthorizationCodeModel, ClientCredential
 			userName: user.info.userName.get(),
 			email: user.info?.email?.get(),
 			telephone: user.info?.telephone?.get(),
+			mustChangePassword: Boolean(user.info?.mustChangePassword?.get?.()),
 		};
 
 		return obj;

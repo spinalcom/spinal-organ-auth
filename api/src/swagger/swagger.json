@@ -2001,6 +2001,13 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"BosRequestOperation": {
+				"type": "string",
+				"enum": [
+					"sync",
+					"login-config"
+				]
+			},
 			"IRegisterParams": {
 				"properties": {
 					"clientId": {
@@ -2188,6 +2195,10 @@
 						"type": "number",
 						"format": "double"
 					},
+					"expiresAt": {
+						"type": "number",
+						"format": "double"
+					},
 					"createdAt": {
 						"type": "number",
 						"format": "double"
@@ -2201,6 +2212,7 @@
 				},
 				"required": [
 					"usedAt",
+					"expiresAt",
 					"createdAt",
 					"used",
 					"code"
@@ -2441,7 +2453,7 @@
 						"jwt": [
 							"authAdmin",
 							"applications:read",
-							"self:read"
+							"applications:self:read"
 						]
 					}
 				],
@@ -2648,7 +2660,11 @@
 				"tags": [
 					"Applications"
 				],
-				"security": [],
+				"security": [
+					{
+						"all": []
+					}
+				],
 				"parameters": [],
 				"requestBody": {
 					"required": true,
@@ -2851,8 +2867,7 @@
 				"security": [
 					{
 						"jwt": [
-							"authAdmin",
-							"self:update"
+							"authAdmin"
 						]
 					}
 				],
@@ -3450,7 +3465,10 @@
 				],
 				"security": [
 					{
-						"all": []
+						"jwt": [
+							"authAdmin",
+							"roles:read"
+						]
 					}
 				],
 				"parameters": []
@@ -4770,10 +4788,7 @@
 				],
 				"security": [
 					{
-						"jwt": [
-							"authAdmin",
-							"platforms:token:update"
-						]
+						"all": []
 					}
 				],
 				"parameters": [],
@@ -4801,6 +4816,127 @@
 				}
 			}
 		},
+		"/platforms/renewPlatformToken": {
+			"post": {
+				"operationId": "RenewPlatformToken",
+				"responses": {
+					"200": {
+						"description": "Ok",
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										},
+										"token": {
+											"type": "string"
+										},
+										"code": {
+											"type": "number",
+											"format": "double"
+										}
+									},
+									"required": [
+										"code"
+									],
+									"type": "object"
+								}
+							}
+						}
+					}
+				},
+				"tags": [
+					"Platforms"
+				],
+				"security": [
+					{
+						"all": []
+					}
+				],
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"clientSecret": {
+										"type": "string"
+									},
+									"clientId": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"clientSecret",
+									"clientId"
+								],
+								"type": "object"
+							}
+						}
+					}
+				}
+			}
+		},
+		"/platforms/verifyBosRequest": {
+			"post": {
+				"operationId": "VerifyBosRequest",
+				"responses": {
+					"200": {
+						"description": "Ok",
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"valid": {
+											"type": "boolean"
+										}
+									},
+									"required": [
+										"valid"
+									],
+									"type": "object"
+								}
+							}
+						}
+					}
+				},
+				"tags": [
+					"Platforms"
+				],
+				"security": [
+					{
+						"jwt": [
+							"tokens:verify"
+						]
+					}
+				],
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"operation": {
+										"$ref": "#/components/schemas/BosRequestOperation"
+									},
+									"token": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"operation",
+									"token"
+								],
+								"type": "object"
+							}
+						}
+					}
+				}
+			}
+		},
 		"/platforms/updatePlatformData/{platformId}": {
 			"post": {
 				"operationId": "SendUpdatePlatformDataRequest",
@@ -4809,7 +4945,22 @@
 						"description": "Ok",
 						"content": {
 							"application/json": {
-								"schema": {}
+								"schema": {
+									"anyOf": [
+										{
+											"$ref": "#/components/schemas/IPlatform"
+										},
+										{
+											"properties": {
+												"error": {}
+											},
+											"required": [
+												"error"
+											],
+											"type": "object"
+										}
+									]
+								}
 							}
 						}
 					}
@@ -4939,7 +5090,11 @@
 				"tags": [
 					"Register"
 				],
-				"security": [],
+				"security": [
+					{
+						"all": []
+					}
+				],
 				"parameters": [],
 				"requestBody": {
 					"required": true,
@@ -4967,7 +5122,11 @@
 				"tags": [
 					"Register"
 				],
-				"security": [],
+				"security": [
+					{
+						"all": []
+					}
+				],
 				"parameters": [],
 				"requestBody": {
 					"required": true,
@@ -5012,7 +5171,10 @@
 				],
 				"security": [
 					{
-						"jwt": []
+						"jwt": [
+							"authAdmin",
+							"session:read"
+						]
 					}
 				],
 				"parameters": []
@@ -5046,7 +5208,10 @@
 				],
 				"security": [
 					{
-						"jwt": []
+						"jwt": [
+							"authAdmin",
+							"session:logout"
+						]
 					}
 				],
 				"parameters": []
@@ -5325,7 +5490,10 @@
 					{
 						"jwt": [
 							"authAdmin",
-							"tokens:verify"
+							"tokens:verify",
+							"self:read",
+							"self:password:update",
+							"applications:self:read"
 						]
 					}
 				],
@@ -5450,7 +5618,8 @@
 					{
 						"jwt": [
 							"authAdmin",
-							"tokens:verify"
+							"tokens:revoke",
+							"session:logout"
 						]
 					}
 				],

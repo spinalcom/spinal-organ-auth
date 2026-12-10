@@ -29,7 +29,8 @@ import { TokensService } from "./tokenService";
 import { HttpStatusCode } from "../../utilities/http-status-code";
 import { createRedirectToBosUrl } from "../../utilities/redirectToBos";
 import { SCOPES } from "../../constant";
-import { clearAuthCookie, getAuthCookie } from "../../security/authCookie";
+import { clearAuthCookie } from "../../security/authCookie";
+import { getToken } from "../../security";
 import { UserService } from "../authUser/userService";
 
 type ITokenProfileRequest = {
@@ -50,7 +51,7 @@ type IRevokeTokenRequest = {
 @Tags("Tokens")
 @Route("tokens")
 export class TokensController extends Controller {
-	@Security("jwt")
+	@Security("jwt", [SCOPES.authAdmin, SCOPES.sessionRead])
 	@Get("/verifySession")
 	public async verifySession(@Request() request: express.Request): Promise<{ authenticated: boolean; userName?: string }> {
 		const userId = (request as express.Request & { user?: { userId?: string } }).user?.userId;
@@ -59,11 +60,11 @@ export class TokensController extends Controller {
 		return { authenticated: true, ...(user?.userName ? { userName: user.userName } : {}) };
 	}
 
-	@Security("jwt")
+	@Security("jwt", [SCOPES.authAdmin, SCOPES.sessionLogout])
 	@Post("/logout")
 	public async logout(@Request() request: express.Request): Promise<{ message: string }> {
 		try {
-			const token = getAuthCookie(request.headers.cookie);
+			const token = getToken(request);
 			if (token) await TokensService.getInstance().removeToken(token);
 		} finally {
 			clearAuthCookie(request.res);
@@ -150,7 +151,7 @@ export class TokensController extends Controller {
 		}
 	}
 
-	@Security("jwt", [SCOPES.authAdmin, SCOPES.tokensVerify])
+	@Security("jwt", [SCOPES.authAdmin, SCOPES.tokensVerify, SCOPES.selfRead, SCOPES.selfPasswordUpdate, SCOPES.applicationsSelfRead])
 	@Post("/verifyToken")
 	public async verifyToken(@Body() requestBody: IVerifyTokenRequest): Promise<any> {
 		try {
@@ -178,7 +179,7 @@ export class TokensController extends Controller {
 		}
 	}
 
-	@Security("jwt", [SCOPES.authAdmin, SCOPES.tokensVerify])
+	@Security("jwt", [SCOPES.authAdmin, SCOPES.tokensRevoke, SCOPES.sessionLogout])
 	@Post("/revokeToken")
 	public async revokeToken(@Body() requestBody: IRevokeTokenRequest): Promise<{ message?: string; error?: string }> {
 		try {

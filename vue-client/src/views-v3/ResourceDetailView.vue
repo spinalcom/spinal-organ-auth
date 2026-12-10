@@ -147,6 +147,7 @@ async function rotatePlatformSecret() {
     const { data } = await api.post(`/platforms/${encodeURIComponent(route.query.id)}/rotateSecret`);
     ui.credentials = {
       title: t("New client secret"),
+      instructions: t("For an existing BOS, open the authentication platform settings in BOS and select Configure client secret. Do not register the platform again."),
       items: [
         { label: t("Client ID"), value: data.clientId },
         { label: t("Client Secret"), value: data.clientSecret }

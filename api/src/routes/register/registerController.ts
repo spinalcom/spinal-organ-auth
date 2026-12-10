@@ -29,6 +29,7 @@ import { HttpStatusCode } from "../../utilities/http-status-code";
 @Tags("Register")
 @Route("register")
 export class RegisterController extends Controller {
+	@Security("all")
 	@SuccessResponse("201", "Created") // Custom success response
 	@Post()
 	public async registerPlatform(@Body() object: IRegisterParams): Promise<any> {
@@ -42,6 +43,7 @@ export class RegisterController extends Controller {
 		}
 	}
 
+	@Security("all")
 	@SuccessResponse("201", "Updated") // Custom success response
 	@Put()
 	public async updatePlatform(@Body() object: IplateformUpdate): Promise<any> {

@@ -117,9 +117,9 @@ export class UsersController extends Controller {
 
 	@Security("jwt", [SCOPES.authAdmin, SCOPES.usersPasswordUpdate, SCOPES.selfPasswordUpdate])
 	@Put("{userName}/updatePassword")
-	public async updateUserPassword(@Path() userName: string, @Body() requestBody: IUpdateUserPassword): Promise<any | { error: string }> {
+	public async updateUserPassword(@Path() userName: string, @Body() requestBody: IUpdateUserPassword, @Request() request: express.Request): Promise<any | { error: string }> {
 		try {
-			const userUpdated = await UserService.getInstance().updateUserPassword(userName, requestBody);
+			const userUpdated = await UserService.getInstance().updateUserPassword(userName, requestBody, requestHasScope(request, SCOPES.authAdmin));
 			this.setStatus(HttpStatusCode.OK);
 			return userUpdated;
 		} catch (error: any) {
@@ -142,7 +142,7 @@ export class UsersController extends Controller {
 		}
 	}
 
-	@Security("jwt", [SCOPES.authAdmin, SCOPES.selfUpdate])
+	@Security("jwt", [SCOPES.authAdmin])
 	@Put()
 	public async updateAuthAdmin(@Body() requestBody: IAuthAdminUpdateParams): Promise<IUser | { error: string }> {
 		try {
@@ -223,7 +223,7 @@ export class UsersController extends Controller {
 		}
 	}
 
-	@Security("all")
+	@Security("jwt", [SCOPES.authAdmin, SCOPES.rolesRead])
 	@Post("/getRoles")
 	public async getRoles(): Promise<{ name: string }[] | { error: string }> {
 		try {
@@ -252,4 +252,12 @@ export class UsersController extends Controller {
 		const { token, ...session } = userToken;
 		return session;
 	}
+}
+
+function requestHasScope(request: express.Request, requiredScope: SCOPES): boolean {
+	const principal = (request as express.Request & { user?: { scope?: string | string[]; scopes?: string | string[]; user?: { scope?: string | string[]; scopes?: string | string[] } } }).user;
+	const scope = principal?.scope ?? principal?.scopes ?? principal?.user?.scope ?? principal?.user?.scopes;
+	if (Array.isArray(scope)) return scope.includes(requiredScope);
+	if (typeof scope === "string") return scope.split(" ").includes(requiredScope);
+	return false;
 }
