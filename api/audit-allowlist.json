@@ -1,0 +1,482 @@
+[
+	{
+		"id": "GHSA-6j4f-fj2g-mc7p",
+		"package": "brace-expansion",
+		"severity": "high",
+		"title": "brace-expansion: DoS via uncontrolled recursion in parseCommaParts causing stack exhaustion",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-qhr7-859c-m2p7",
+		"package": "brace-expansion",
+		"severity": "high",
+		"title": "brace-expansion: DoS via uncontrolled recursion on nested brace groups causing stack exhaustion",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-grv7-fg5c-xmjg",
+		"package": "braces",
+		"severity": "high",
+		"title": "Uncontrolled resource consumption in braces",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-3xgq-45jj-v275",
+		"package": "cross-spawn",
+		"severity": "high",
+		"title": "Regular Expression Denial of Service (ReDoS) in cross-spawn",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-ghv9-86vm-4v8m",
+		"package": "cross-spawn",
+		"severity": "critical",
+		"title": "cross-spawn: Command injection on Windows when spawning batch files",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-m6qr-m48x-3xhh",
+		"package": "cross-spawn",
+		"severity": "high",
+		"title": "cross-spawn: Argument injection on Windows via backslashes before a double quote",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-w3gc-668g-rf8f",
+		"package": "cross-spawn",
+		"severity": "high",
+		"title": "cross-spawn: Command injection on Windows when the command is not a plain program name or path",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-qr28-fpjm-wq7f",
+		"package": "decode-uri-component",
+		"severity": "high",
+		"title": "decode-uri-component vulnerable to denial of service via quadratic replacement of percent-encoded runs",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-hrh2-vp3x-79xf",
+		"package": "decompress",
+		"severity": "critical",
+		"title": "@xhmikosr/decompress: Path traversal via symlink chain",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-mp2f-45pm-3cg9",
+		"package": "decompress",
+		"severity": "critical",
+		"title": "Decompress: Archive extraction can create files and links outside of the target directory",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-wm7h-9275-46v2",
+		"package": "dicer",
+		"severity": "high",
+		"title": "Crash in HeaderParser in dicer",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-phwq-j96m-2c2q",
+		"package": "ejs",
+		"severity": "critical",
+		"title": "ejs template injection vulnerability",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-8r9p-f939-6h3c",
+		"package": "follow-redirects",
+		"severity": "high",
+		"title": "follow-redirects sensitiveHeaders regex escaping can expose credential headers",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-mrwp-f3q8-3g9p",
+		"package": "follow-redirects",
+		"severity": "high",
+		"title": "follow-redirects: Cross-realm sensitiveHeaders arrays are discarded and custom credentials can follow redirects",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-q3jh-wrc6-jgq8",
+		"package": "follow-redirects",
+		"severity": "high",
+		"title": "follow-redirects array-form headers bypass cross-origin credential stripping",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-fjxv-7rqg-78g4",
+		"package": "form-data",
+		"severity": "critical",
+		"title": "form-data uses unsafe random function in form-data for choosing boundary",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-hmw2-7cc7-3qxx",
+		"package": "form-data",
+		"severity": "high",
+		"title": "form-data: CRLF injection in form-data via unescaped multipart field names and filenames",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-8jmw-wjr8-2x66",
+		"package": "git-clone",
+		"severity": "high",
+		"title": "Command injection in git-clone",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-8r5x-fm3f-whwj",
+		"package": "handlebars",
+		"severity": "critical",
+		"title": "Handlebars: JavaScript Injection via AST Type Confusion in compile (bypass of CVE-2026-33937)",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-p8wg-vrv2-v86f",
+		"package": "handlebars",
+		"severity": "critical",
+		"title": "Handlebars: JavaScript Injection via Own Property Check Bypass",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-rc47-6667-2j5j",
+		"package": "http-cache-semantics",
+		"severity": "high",
+		"title": "http-cache-semantics vulnerable to Regular Expression Denial of Service",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-2p57-rm9w-gvfp",
+		"package": "ip",
+		"severity": "high",
+		"title": "ip SSRF improper categorization in isPublic",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-8cf7-32gw-wr33",
+		"package": "jsonwebtoken",
+		"severity": "high",
+		"title": "jsonwebtoken unrestricted key type could lead to legacy keys usage ",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-587h-7wmj-h5pm",
+		"package": "launch-editor",
+		"severity": "high",
+		"title": "launch-editor: `fs.existsSync()` existence check can be bypassed on Windows",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-35jh-r3h4-6jhm",
+		"package": "lodash",
+		"severity": "high",
+		"title": "Command Injection in lodash",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-4xc9-xhrj-v574",
+		"package": "lodash",
+		"severity": "high",
+		"title": "Prototype Pollution in lodash",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-jf85-cpcp-j695",
+		"package": "lodash",
+		"severity": "critical",
+		"title": "Prototype Pollution in lodash",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-p6mc-m468-83gw",
+		"package": "lodash",
+		"severity": "high",
+		"title": "Prototype Pollution in lodash",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-r5fr-rjxr-66jc",
+		"package": "lodash",
+		"severity": "high",
+		"title": "lodash vulnerable to Code Injection via `_.template` imports key names",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-7wpw-2hjm-89gp",
+		"package": "merge",
+		"severity": "high",
+		"title": "Prototype Pollution in merge",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-2fw4-mgq9-39cx",
+		"package": "oauth2-server",
+		"severity": "high",
+		"title": "Code Injection in oauth2-server",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-4rg6-fm25-gc34",
+		"package": "oauth2-server",
+		"severity": "high",
+		"title": "oauth2-server through 3.1.1 vulnerable to Open Redirect",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-8g77-54rh-46hx",
+		"package": "parse-git-config",
+		"severity": "high",
+		"title": "Prototype Pollution Vulnerability in parse-git-config",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-jqcg-44mw-7w3h",
+		"package": "proxy-addr",
+		"severity": "critical",
+		"title": "proxy-addr vulnerable to IP spoofing via IPv4-mapped IPv6 trust subnet",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-pqg4-j6r4-53mv",
+		"package": "shell-quote",
+		"severity": "critical",
+		"title": "shell-quote: `quote()` command injection via a line terminator in a token after a `{ comment }` token",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-68fv-2mgg-jv7q",
+		"package": "source-map-js",
+		"severity": "high",
+		"title": "source-map-js allows event-loop denial of service through indexed source-map section offsets",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-23hp-3jrh-7fpw",
+		"package": "tar",
+		"severity": "critical",
+		"title": "node-tar: Decompression/parse DoS via unlimited input",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-343g-5v7x-x325",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar: Uncapped linkpath drives quadratic getDirs in async path reservation causing uncatchable OOM DoS",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-34x7-hfp2-rc4v",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar Vulnerable to Arbitrary File Creation/Overwrite via Hardlink Path Traversal",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-5qxq-cgm8-6j7r",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar async extract: deep symlink linkpath reaches quadratic getDirs, causing uncatchable heap-exhaustion DoS",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-7c32-79xj-j3jp",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar: A small archive exhausts memory or CPU through path-reservation bookkeeping",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-83g3-92jg-28cx",
+		"package": "tar",
+		"severity": "high",
+		"title": "Arbitrary File Read/Write via Hardlink Target Escape Through Symlink Chain in node-tar Extraction",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-8qq5-rm4j-mr97",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar is Vulnerable to Arbitrary File Overwrite and Symlink Poisoning via Insufficient Path Sanitization",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-8x88-c5mf-7j5w",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar: Negative tar entry size causes infinite loop in archive replace",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-9239-v992-p74f",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar: Denial of service via unbounded memory allocation bypassing maxDecompressionRatio",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-9hmx-4f52-v64x",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar: Decompression within the ratio limit is buffered in memory without backpressure, and zero-size entries queue without bound",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-9ppj-qmqm-q256",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar Symlink Path Traversal via Drive-Relative Linkpath",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-ffhw-4r4q-5cwv",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar: Global PAX extended header injects attacker-controlled linkpath into tar.Parser entries, bypassing strict-mode validation",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-gvrf-jx37-rjv5",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar: Symlink linkpath escape check is lexical: '..' after an in-archive symlink creates symlinks outside the extraction directory",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-hqgx-p3r3-2cfg",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar: SymbolicLink extraction escapes the extraction directory on non-Windows hosts via a backslash separator differential",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-mhqm-9wj8-w7r4",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar: Symlink containment bypass via nested symlink + '..' (lexical linkpath check)",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-mpg7-vg3p-wc3m",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar: Newline injection in PAX extended-header records enables entry-attribute forgery (path overwrite → npm postinstall RCE on Windows)",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-qffp-2rhf-9h96",
+		"package": "tar",
+		"severity": "high",
+		"title": "tar has Hardlink Path Traversal via Drive-Relative Linkpath",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-qv2w-fc3h-pm27",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar: Archive framing differential from PAX size still being applied to GNU/PAX meta entries via ReadEntry and related size/precedence inconsistencies",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-r292-9mhp-454m",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar: Uncontrolled recursion in mapHas/filesFilter allows uncatchable stack-overflow DoS via crafted long-path tar with member selection",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-r6q2-hw4h-h46w",
+		"package": "tar",
+		"severity": "high",
+		"title": "Race Condition in node-tar Path Reservations via Unicode Ligature Collisions on macOS APFS",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-wpwg-r92p-fjjh",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names causes name differentials and async crashes",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-xm6h-2993-3ch9",
+		"package": "tar",
+		"severity": "high",
+		"title": "node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath depth — uncatchable OOM process kill",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-ph9p-34f9-6g65",
+		"package": "tmp",
+		"severity": "high",
+		"title": "tmp has Path Traversal via unsanitized prefix/postfix that enables directory escape",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	},
+	{
+		"id": "GHSA-37g9-w4hg-h9qr",
+		"package": "ws",
+		"severity": "high",
+		"title": "ws: Memory exhaustion DoS via unbounded automatic pong responses",
+		"reason": "present when the audit gate was introduced: to fix",
+		"expires": "2027-03-31"
+	}
+]
