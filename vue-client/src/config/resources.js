@@ -134,7 +134,10 @@ export const resources = {
       { key: "logoutUrl", label: "Logout URL", authenticationMethods: ["saml", "oauth2", "openid connect"] },
       { key: "grant_type", label: "Grant types", type: "select", multiple: true, required: true, options: ["client_credentials", "password", "refresh_token", "authorization_code"], authenticationMethods: ["oauth2"] },
       { key: "profileClassifyByPriority", label: "Profile priority (space-separated)", authenticationMethods: ["saml", "oauth2", "openid connect"] },
-      { key: "cert", label: "Issuer certificate", type: "textarea", required: true, wide: true, authenticationMethods: ["saml"] }
+      { key: "cert", label: "Issuer certificate", type: "textarea", required: true, wide: true, authenticationMethods: ["saml"] },
+      { key: "audience", label: "Expected audience (default: Issuer)", authenticationMethods: ["saml"] },
+      { key: "wantAuthnResponseSigned", label: "IdP signs the whole response", type: "select", options: ["true", "false"], defaultValue: "true", authenticationMethods: ["saml"] },
+      { key: "wantAssertionsSigned", label: "IdP signs the assertion", type: "select", options: ["true", "false"], defaultValue: "true", authenticationMethods: ["saml"] }
     ]
   },
   codes: {

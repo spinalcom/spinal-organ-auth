@@ -220,6 +220,32 @@ After the configured number of consecutive failures, the account is locked for
 the configured duration. A successful login or password reset clears the
 counter.
 
+`PLATFORM_SECRET_MAX_ATTEMPTS` (default `10`) and `PLATFORM_SECRET_LOCK_DURATION_MINUTES`
+(default `15`) do the same for the platform client secrets sent to
+`POST /platforms/renewPlatformToken`, per client id and IP (five times more per IP).
+
+### SAML login servers
+
+SAML uses `@node-saml/passport-saml` 5. Each SAML login server needs the Auth
+issuer (SP entity ID), the IdP login URL, the callback URL, the IdP certificate
+and the IdP entity ID (`Server Entity ID`, the `Issuer` of its responses).
+
+The checks are strict by default:
+
+- `wantAuthnResponseSigned` (default `true`): the IdP signs the whole response.
+  Microsoft Entra ID (Azure AD) and ADFS sign only the assertion by default:
+  either enable "Sign SAML response and assertion" on the IdP, or set this
+  option to `false` on the login server.
+- `wantAssertionsSigned` (default `true`): the IdP signs the assertion.
+- `audience` (default: the issuer): the `Audience` the assertion must carry.
+
+Each login sends the IdP a one-time `RelayState` that Auth creates. The IdP
+posts its response from another site, without the `SameSite=lax` session
+cookie: Auth finds the login server, the platform and the portal URL again from
+this `RelayState`. A login is valid for 10 minutes and once, so a response cannot
+be replayed, and a login started by the IdP itself is refused. The pending logins
+are kept in memory: a restart during a login asks the user to start again.
+
 Start the application from the repository root:
 
 ```bash

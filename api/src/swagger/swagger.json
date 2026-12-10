@@ -1212,6 +1212,32 @@
 					"serverEntityId": {
 						"type": "string"
 					},
+					"audience": {
+						"type": "string",
+						"description": "expected Audience of the assertion; default: issuer"
+					},
+					"wantAuthnResponseSigned": {
+						"anyOf": [
+							{
+								"type": "boolean"
+							},
+							{
+								"type": "string"
+							}
+						],
+						"description": "the IdP must sign the whole response (default true; false for an IdP that signs only the assertion)"
+					},
+					"wantAssertionsSigned": {
+						"anyOf": [
+							{
+								"type": "boolean"
+							},
+							{
+								"type": "string"
+							}
+						],
+						"description": "the IdP must sign the assertion (default true)"
+					},
 					"profileClassifyByPriority": {
 						"type": "string"
 					}

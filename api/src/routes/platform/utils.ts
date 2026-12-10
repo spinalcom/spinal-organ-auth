@@ -1,7 +1,8 @@
 import { ILocalAuthenticationInfo, IOAuthAuthenticationInfo, IOpenIdAuthenticationInfo, ISAMLAuthenticationInfo } from "./platform.model";
 
 export function isSAMLAuthenticationInfo(data: any): data is ISAMLAuthenticationInfo {
-    return data && data.issuer && data.entryPoint && data.callbackUrl;
+    // the IdP certificate is required to check the signed SAML responses
+    return data && data.issuer && data.entryPoint && data.callbackUrl && data.cert;
 }
 
 export function isOAuthAuthenticationInfo(data: any): data is IOAuthAuthenticationInfo {

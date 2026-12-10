@@ -8,6 +8,12 @@ export interface ISAMLAuthenticationInfo {
     callbackUrl: string;
     logoutUrl?: string;
     serverEntityId?: string;
+    /** expected Audience of the assertion; default: issuer */
+    audience?: string;
+    /** the IdP must sign the whole response (default true; false for an IdP that signs only the assertion) */
+    wantAuthnResponseSigned?: boolean | string;
+    /** the IdP must sign the assertion (default true) */
+    wantAssertionsSigned?: boolean | string;
     profileClassifyByPriority?: string;
 }
 

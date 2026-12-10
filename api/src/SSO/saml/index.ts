@@ -1,16 +1,20 @@
-import { AuthenticateCallback, AuthenticateOptions, Authenticator, DoneCallback } from "passport";
+import { AuthenticateCallback, AuthenticateOptions, Authenticator } from "passport";
 import * as express from "express";
-import { Strategy as SamlStrategy, MultiSamlStrategy } from "passport-saml";
-import { Profile } from "passport-saml";
-import { ISAMLAuthenticationInfo } from "../../routes/platform/platform.model";
+import { MultiSamlStrategy } from "@node-saml/passport-saml";
+import type { Profile, VerifiedCallback } from "@node-saml/passport-saml";
+import type { StrategyOptionsCallback } from "@node-saml/passport-saml/lib/types";
+import { ISAMLAuthenticationInfo } from "../../routes/loginServer/loginServer.model";
 import loginService from "../../routes/loginServer/loginServerService";
 import { PlatformService } from "../../routes/platform/platformServices";
-import * as xml2js from "xml2js";
+import { CONNECTION_METHODS } from "../../constant";
+import { buildSamlOptions } from "./samlOptions";
+import { ISamlLoginState, SamlLoginStates } from "./samlLoginState";
+
+type SamlRequest = express.Request & { samlLogin?: { id: string; state: ISamlLoginState } };
 
 class SpinalPassportSaml extends Authenticator {
 	private static _instance: SpinalPassportSaml;
-	private samlOptions = {};
-	private serverEntityIdToPlatformId = {};
+	public readonly loginStates = new SamlLoginStates();
 
 	private constructor() {
 		super();
@@ -26,142 +30,108 @@ class SpinalPassportSaml extends Authenticator {
 
 	public useMultiSamlStrategy() {
 		this.use(
+			"saml",
 			new MultiSamlStrategy(
 				{
 					passReqToCallback: true,
 					getSamlOptions: this._getSamlOptions.bind(this),
 				},
 				this._verifyWithRequest.bind(this),
+				// single logout is not used: a logout request from the IdP is accepted without effect
+				(_req: express.Request, _profile: Profile | null, done: VerifiedCallback) => done(null, {}),
 			),
 		);
 	}
 
-	public auth(strategy: SamlStrategy | string | string[], options: AuthenticateOptions, callback?: AuthenticateCallback) {
+	public auth(strategy: string | string[], options: AuthenticateOptions, callback?: AuthenticateCallback) {
 		return this.authenticate(strategy, options, callback);
 	}
 
-	private async _getSamlOptions(req: express.Request, done: DoneCallback) {
-		const samlResponse = req.body.SAMLResponse;
+	/**
+	 * Starts a login: records the attempt and sends its id to the IdP as RelayState. Any RelayState
+	 * sent by the browser is replaced, so the IdP only ever echoes an id this server created.
+	 */
+	public async startLogin(req: express.Request, { serverId, platformId }: { serverId: string; platformId: string }): Promise<void> {
+		const server = await this._getSamlServer(serverId);
+		if (!server) throw new Error("SAML_SERVER_NOT_FOUND");
 
-		if (samlResponse) {
-			return this._useSamlResponse(samlResponse, done);
+		const platforms = await loginService.getPlatformsUsingServer(serverId);
+		const platformUsesServer = platforms.some((platform) => platform.info?.clientId?.get() === platformId);
+		if (!platformUsesServer) throw new Error("SAML_SERVER_NOT_ALLOWED_FOR_PLATFORM");
+
+		const clientUrl = (req as any).session?.loginClientUrl;
+		const state = { serverId, platformId, ...(typeof clientUrl === "string" && clientUrl ? { clientUrl } : {}) };
+		const id = this.loginStates.create(state);
+		(req as SamlRequest).samlLogin = { id, state: this.loginStates.peek(id)! };
+		(req.query as any).RelayState = id;
+	}
+
+	private _getSamlOptions(req: express.Request, done: StrategyOptionsCallback) {
+		const samlRequest = req as SamlRequest;
+		if (!samlRequest.samlLogin) {
+			const id = req.body?.RelayState;
+			const state = this.loginStates.peek(id);
+			// unknown, expired or already used attempt, or a login started by the IdP itself
+			if (!state) return done(new Error("SAML_LOGIN_EXPIRED"));
+			samlRequest.samlLogin = { id, state };
 		}
 
-		let serverId: any = req.query.serverId;
-		if (!serverId) return done("serverId not found", null);
+		this._getSamlServer(samlRequest.samlLogin.state.serverId)
+			.then((server) => {
+				if (!server) throw new Error("SAML_SERVER_NOT_FOUND");
+				done(null, buildSamlOptions(server.authentication_info));
+			})
+			.catch((error) => done(error));
+	}
 
+	private async _verifyWithRequest(req: express.Request, profile: Profile | null, done: VerifiedCallback) {
+		try {
+			const login = (req as SamlRequest).samlLogin;
+			if (!login || !profile) throw new Error("SAML_LOGIN_EXPIRED");
+
+			const server = await this._getSamlServer(login.state.serverId);
+			if (!server) throw new Error("SAML_SERVER_NOT_FOUND");
+			// the signature proves the IdP certificate; the issuer must also be the IdP of this server
+			const expectedIssuer = server.authentication_info?.serverEntityId?.trim();
+			if (expectedIssuer && profile.issuer !== expectedIssuer) throw new Error("SAML_UNEXPECTED_ISSUER");
+
+			if (!this.loginStates.consume(login.id)) throw new Error("SAML_LOGIN_EXPIRED");
+
+			const platformNode = await PlatformService.getInstance().getPlateformByClientId(login.state.platformId);
+			if (!platformNode) throw new Error("PLATFORM_NOT_FOUND");
+			const platform = PlatformService.getInstance()._formatPlatform(platformNode);
+
+			done(null, { user: this.extractDataFromProfile(profile, req.body?.SAMLResponse), platform, clientUrl: login.state.clientUrl });
+		} catch (error: any) {
+			done(error);
+		}
+	}
+
+	private async _getSamlServer(serverId: string): Promise<{ authentication_info: ISAMLAuthenticationInfo } | undefined> {
+		if (typeof serverId !== "string" || !serverId) return undefined;
 		const [serverNode] = await loginService.getLoginServer(serverId);
-		if (!serverNode) return done("serverId not found", null);
-
+		if (!serverNode) return undefined;
 		const server = loginService.formatServerNode(serverNode);
-		const serverInfo: ISAMLAuthenticationInfo = server.authentication_info;
-
-		let options = {
-			entryPoint: serverInfo.entryPoint,
-			issuer: serverInfo.issuer,
-			callbackUrl: serverInfo.callbackUrl,
-			cert: serverInfo.cert,
-			forceAuthn: true,
-			disableRequestedAuthnContext: true,
-		};
-
-		const serverEntityId = serverInfo.serverEntityId;
-
-		this.samlOptions[serverEntityId] = options;
-		this.serverEntityIdToPlatformId[serverEntityId] = req.query.platformId;
-
-		return done(null, options);
+		if (server.authentication_method !== CONNECTION_METHODS.saml) return undefined;
+		return server;
 	}
 
-	private async _verifyWithRequest(req: express.Request, profile: Profile, done: DoneCallback) {
-		const serverEntityId = profile.issuer;
-		const platformId = this.serverEntityIdToPlatformId[serverEntityId];
-
-		profile["SAMLResponse"] = req.body.SAMLResponse;
-
-		const platformNode = await PlatformService.getInstance().getPlateformByClientId(platformId);
-		const platform = PlatformService.getInstance()._formatPlatform(platformNode);
-
-		const data = { user: this.extractDataFromProfile(profile), platform };
-
-		done(null, data);
-	}
-
-	private extractDataFromProfile(profile: Profile) {
-		const data = {
+	private extractDataFromProfile(profile: Profile, samlResponse?: string) {
+		const data: { [key: string]: any } = {
 			nameID: profile.nameID,
 			issuer: profile.issuer,
-			SAMLResponse: profile.SAMLResponse,
+			SAMLResponse: samlResponse,
 		};
 
-		for (const key in (profile as any)?.attributes || {}) {
-			if (Object.prototype.hasOwnProperty.call((profile as any)?.attributes || {}, key)) {
-				const value = ((profile as any)?.attributes || {})[key];
+		const attributes = (profile as any)?.attributes || {};
+		for (const key in attributes) {
+			if (Object.prototype.hasOwnProperty.call(attributes, key)) {
 				const keySplitted = key.split("/");
-				const dataKey = keySplitted[keySplitted.length - 1];
-				data[dataKey] = value;
+				data[keySplitted[keySplitted.length - 1]] = attributes[key];
 			}
 		}
 
 		return data;
-	}
-
-	private async _useSamlResponse(samlResponse: string, done: DoneCallback) {
-		try {
-			const serverEntityId = await this._getServerEntityIdInResponse(samlResponse);
-			let options = this.samlOptions[serverEntityId];
-
-			return done(null, options);
-		} catch (error) {
-			return done(error, {});
-		}
-	}
-
-	private _getServerEntityIdInResponse(samlResponse: string): Promise<string> {
-		return new Promise((resolve, reject) => {
-			const bufferObj = Buffer.from(samlResponse, "base64");
-			const xml = bufferObj.toString("utf-8");
-			xml2js.parseString(xml, (err, result) => {
-				if (err) return reject(err);
-				const entityId = result["samlp:Response"].Issuer[0]._;
-				resolve(entityId);
-			});
-		});
-	}
-
-	private _extractXmlInfo(data) {
-		const entityDescriptor = data.EntityDescriptor || {};
-		const entityID = entityDescriptor["$"].entityID;
-		const ID = entityDescriptor["$"].ID;
-
-		// Accéder à la signature et au certificat
-		const signature = entityDescriptor["Signature"];
-
-		// Accéder à l'élément IDPSSODescriptor
-		const idpSSODescriptor = entityDescriptor["IDPSSODescriptor"];
-		// Extraire les informations de l'IDPSSODescriptor
-		const singleLogoutServices = idpSSODescriptor["SingleLogoutService"];
-		const singleSignOnServices = idpSSODescriptor["SingleSignOnService"];
-
-		return {
-			entityID,
-			ID,
-			signature: {
-				signatureMethod: signature?.SignedInfo?.SignatureMethod["$"]?.Algorithm,
-				digestMethod: signature?.SignedInfo?.Reference?.DigestMethod["$"]?.Algorithm,
-				signatureValue: signature?.SignatureValue,
-				x509Certificate: signature["ds:KeyInfo"]["ds:X509Data"]["ds:X509Certificate"],
-			},
-		};
-	}
-
-	private _convertXmlToJSON(xml: string) {
-		return new Promise((resolve, reject) => {
-			xml2js.parseString(xml, (err, result) => {
-				if (err) return reject(err);
-				resolve(result);
-			});
-		});
 	}
 }
 

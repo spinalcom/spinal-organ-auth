@@ -1,38 +1,55 @@
 import * as express from "express";
 import spinalPassportSaml from ".";
 import { HttpStatusCode } from "../../utilities/http-status-code";
-import { IPlatform, ISAMLAuthenticationInfo } from "../../routes/platform/platform.model";
 import { sendResponseToClientUrl } from "../../utilities/formatResponseHtml";
 import { convertSSOData } from "../utils";
 
+// Errors the user can act on; anything else is answered with a generic message.
+const SAML_ERRORS: { [code: string]: string } = {
+	SAML_LOGIN_EXPIRED: "The SAML login has expired or was already used, start the login again.",
+	SAML_SERVER_NOT_FOUND: "Unknown SAML authentication server.",
+	SAML_SERVER_NOT_ALLOWED_FOR_PLATFORM: "This authentication server is not enabled for this platform.",
+	SAML_UNEXPECTED_ISSUER: "The SAML response does not come from the identity provider of this server.",
+	INVALID_SAML_SERVER_CONFIG: "The SAML authentication server is not fully configured.",
+};
+
+function samlErrorMessage(error: any): string {
+	return SAML_ERRORS[error?.message] || "SAML authentication failed.";
+}
+
 export function RegisterSamlRoutes(app: express.Application) {
-	app.get("/saml/login/", (req: express.Request, res: express.Response, next: express.NextFunction) => {
+	app.get("/saml/login/", async (req: express.Request, res: express.Response, next: express.NextFunction) => {
 		const { platformId, serverId } = req.query;
+		if (typeof platformId !== "string" || !platformId) return res.status(HttpStatusCode.BAD_REQUEST).send({ message: "no platform specified" });
+		if (typeof serverId !== "string" || !serverId) return res.status(HttpStatusCode.BAD_REQUEST).send({ message: "no authentication server specified" });
 
 		try {
-			if (!platformId) return res.status(HttpStatusCode.BAD_REQUEST).send({ message: "no platform specified" });
-			if (!serverId) return res.status(HttpStatusCode.BAD_REQUEST).send({ message: "no authentication server specified" });
-
-			spinalPassportSaml.auth.bind(spinalPassportSaml)("saml", { failureRedirect: "/error", failureFlash: true })(req, res, next);
+			await spinalPassportSaml.startLogin(req, { platformId, serverId });
 		} catch (error: any) {
-			return res.status(HttpStatusCode.MOVED_PERMANENTLY).redirect(`/login/${platformId}?error=true&error_description=${error.message}`);
-			// return res.status(HttpStatusCode.INTERNAL_SERVER_ERROR).send({ message: error.message });
+			const query = new URLSearchParams({ error: "true", error_description: samlErrorMessage(error) });
+			return res.redirect(`/login/${encodeURIComponent(platformId)}?${query.toString()}`);
 		}
+
+		spinalPassportSaml.auth("saml", { session: false }, (err: any) => {
+			const query = new URLSearchParams({ error: "true", error_description: samlErrorMessage(err) });
+			return res.redirect(`/login/${encodeURIComponent(platformId)}?${query.toString()}`);
+		})(req, res, next);
 	});
 
 	app.post("/callback", (req, res, next) => {
-		spinalPassportSaml.auth.bind(spinalPassportSaml)("saml", { failureRedirect: "/error", failureFlash: true }, async (err, data: any, info: any) => {
-			if (err) {
-				return res.status(HttpStatusCode.BAD_REQUEST).send({ status: HttpStatusCode.BAD_REQUEST, message: err.message });
+		spinalPassportSaml.auth("saml", { session: false }, async (err: any, data: any) => {
+			if (err || !data?.platform) {
+				if (err) console.error("SAML login refused:", err?.message);
+				return res.status(HttpStatusCode.BAD_REQUEST).send({ status: HttpStatusCode.BAD_REQUEST, message: samlErrorMessage(err) });
 			}
 
 			try {
 				const resData: any = await convertSSOData(data.user, data.platform);
 				res.status(HttpStatusCode.OK);
-				return await sendResponseToClientUrl(res, data.platform, data.platform.url, resData);
+				return await sendResponseToClientUrl(res, data.platform, data.platform.url, resData, data.clientUrl);
 			} catch (error: Error | any) {
-				// res.status(HttpStatusCode.INTERNAL_SERVER_ERROR).send({ status: HttpStatusCode.INTERNAL_SERVER_ERROR, message: error.message })
-				return res.status(HttpStatusCode.MOVED_PERMANENTLY).redirect(`/login/${data.platform.id}?error=true&error_description=${error.message}`);
+				const query = new URLSearchParams({ error: "true", error_description: error?.message || "SAML authentication failed." });
+				return res.redirect(`/login/${encodeURIComponent(data.platform.clientId || data.platform.id)}?${query.toString()}`);
 			}
 		})(req, res, next);
 	});

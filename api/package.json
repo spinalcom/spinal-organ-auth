@@ -38,7 +38,6 @@
 		"@types/jsonwebtoken": "^8.5.8",
 		"@types/mocha": "^9.0.0",
 		"@types/node": "^16.11.6",
-		"@types/passport-saml": "^1.1.7",
 		"@types/swagger-ui-express": "^4.1.8",
 		"@typescript-eslint/eslint-plugin": "^4.31.0",
 		"@typescript-eslint/parser": "^4.31.0",
@@ -56,6 +55,7 @@
 	"dependencies": {
 		"@node-oauth/express-oauth-server": "^4.0.0",
 		"@node-oauth/oauth2-server": "^5.1.0",
+		"@node-saml/passport-saml": "^5.1.1",
 		"@vue/cli": "^4.5.14",
 		"axios": "^1.7.7",
 		"bcrypt": "^5.0.1",
@@ -80,7 +80,6 @@
 		"node-cron": "^3.0.0",
 		"passport": "^0.7.0",
 		"passport-openidconnect": "^0.1.2",
-		"passport-saml": "^3.2.4",
 		"routes": "^2.1.0",
 		"spinal-core-connectorjs": "git+https://github.com/spinalcom/spinal-core-connectorjs.git",
 		"spinal-core-connectorjs_type": "git+https://github.com/spinalcom/spinal-core-connectorjs_type.git",
