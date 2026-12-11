@@ -17,8 +17,6 @@ import { OrgansController } from './routes/organ/organController';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { PlatformsController } from './routes/platform/platformController';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-import { RegisterKeyController } from './routes/platform/registerKeyController';
-// WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { RegisterController } from './routes/register/registerController';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { TokensController } from './routes/tokens/tokenController';
@@ -609,17 +607,6 @@ const models: TsoaRoute.Models = {
             "actor": {"dataType":"nestedObjectLiteral","nestedProperties":{"actorType":{"dataType":"string","required":true},"actorName":{"dataType":"string","required":true},"actorId":{"dataType":"string","required":true}},"required":true},
             "subject": {"dataType":"nestedObjectLiteral","nestedProperties":{"subjectType":{"dataType":"string","required":true},"subjectName":{"dataType":"string","required":true},"subjectId":{"dataType":"string","required":true}},"required":true},
             "parentsInfo": {"dataType":"nestedObjectLiteral","nestedProperties":{"Gparent":{"dataType":"nestedObjectLiteral","nestedProperties":{"name":{"dataType":"string","required":true},"type":{"dataType":"string","required":true},"id":{"dataType":"string","required":true}},"required":true},"parent":{"dataType":"nestedObjectLiteral","nestedProperties":{"name":{"dataType":"string","required":true},"type":{"dataType":"string","required":true},"id":{"dataType":"string","required":true}},"required":true}},"required":true},
-        },
-        "additionalProperties": false,
-    },
-    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-    "IRegisterKeyObject": {
-        "dataType": "refObject",
-        "properties": {
-            "id": {"dataType":"string","required":true},
-            "name": {"dataType":"string","required":true},
-            "type": {"dataType":"string","required":true},
-            "value": {"dataType":"string","required":true},
         },
         "additionalProperties": false,
     },
@@ -1934,31 +1921,6 @@ export function RegisterRoutes(app: express.Router) {
             }
         });
         // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-        app.post('/platforms/registerKey',
-            authenticateMiddleware([{"jwt":["authAdmin","registerKey:update"]}]),
-            ...(fetchMiddlewares<RequestHandler>(PlatformsController)),
-            ...(fetchMiddlewares<RequestHandler>(PlatformsController.prototype.updateRegisterKeyNode)),
-
-            function PlatformsController_updateRegisterKeyNode(request: any, response: any, next: any) {
-            const args = {
-            };
-
-            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-
-            let validatedArgs: any[] = [];
-            try {
-                validatedArgs = getValidatedArgs(args, request, response);
-
-                const controller = new PlatformsController();
-
-
-              const promise = controller.updateRegisterKeyNode.apply(controller, validatedArgs as any);
-              promiseHandler(controller, promise, response, undefined, next);
-            } catch (err) {
-                return next(err);
-            }
-        });
-        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
         app.post('/platforms/updatePlatformToken',
             authenticateMiddleware([{"all":[]}]),
             ...(fetchMiddlewares<RequestHandler>(PlatformsController)),
@@ -2059,56 +2021,6 @@ export function RegisterRoutes(app: express.Router) {
 
 
               const promise = controller.sendUpdatePlatformDataRequest.apply(controller, validatedArgs as any);
-              promiseHandler(controller, promise, response, undefined, next);
-            } catch (err) {
-                return next(err);
-            }
-        });
-        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-        app.post('/registerKey',
-            authenticateMiddleware([{"jwt":["authAdmin","registerKey:update"]}]),
-            ...(fetchMiddlewares<RequestHandler>(RegisterKeyController)),
-            ...(fetchMiddlewares<RequestHandler>(RegisterKeyController.prototype.updateRegisterKeyNode)),
-
-            function RegisterKeyController_updateRegisterKeyNode(request: any, response: any, next: any) {
-            const args = {
-            };
-
-            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-
-            let validatedArgs: any[] = [];
-            try {
-                validatedArgs = getValidatedArgs(args, request, response);
-
-                const controller = new RegisterKeyController();
-
-
-              const promise = controller.updateRegisterKeyNode.apply(controller, validatedArgs as any);
-              promiseHandler(controller, promise, response, undefined, next);
-            } catch (err) {
-                return next(err);
-            }
-        });
-        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-        app.get('/registerKey',
-            authenticateMiddleware([{"jwt":["authAdmin","registerKey:read"]}]),
-            ...(fetchMiddlewares<RequestHandler>(RegisterKeyController)),
-            ...(fetchMiddlewares<RequestHandler>(RegisterKeyController.prototype.getRegisterKeyNode)),
-
-            function RegisterKeyController_getRegisterKeyNode(request: any, response: any, next: any) {
-            const args = {
-            };
-
-            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-
-            let validatedArgs: any[] = [];
-            try {
-                validatedArgs = getValidatedArgs(args, request, response);
-
-                const controller = new RegisterKeyController();
-
-
-              const promise = controller.getRegisterKeyNode.apply(controller, validatedArgs as any);
               promiseHandler(controller, promise, response, undefined, next);
             } catch (err) {
                 return next(err);

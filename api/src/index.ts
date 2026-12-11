@@ -26,7 +26,7 @@ import { initAllContexts } from "./services/authGraphService";
 import { TokensService } from "./routes/tokens/tokenService";
 import Server from "./server";
 import SpinalMiddleware from "./spinalMiddleware";
-import { createOrGetRegisterKey, initAllServices } from "./utilities/initialisation";
+import { initAllServices } from "./utilities/initialisation";
 
 import * as cron from "node-cron";
 
@@ -35,7 +35,6 @@ async function main() {
 	console.log("connection to hub initialize ...");
 	const contexts = await initAllContexts(graph);
 	return initAllServices(contexts).then(async () => {
-		await createOrGetRegisterKey(contexts);
 		await TokensService.getInstance().revokeTokensForUsersRequiringPasswordChange();
 		await TokensService.getInstance().purgeInvalidToken();
 		cron.schedule("30 */1 * * *", async () => {

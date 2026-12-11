@@ -19,7 +19,7 @@ import { COOKIE_NAME_PATTERN, createAsker, loadEnv, parseArgs, readEnvValues, re
 
 const api = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
-const SECRET_KEYS = new Set(["SPINAL_PASSWORD", "TOKEN_SECRET", "REGISTER_KEY", "TOKEN_BOS_ADMIN"]);
+const SECRET_KEYS = new Set(["SPINAL_PASSWORD", "TOKEN_SECRET", "TOKEN_BOS_ADMIN"]);
 
 // the startup check of Auth (src/utilities/envCheck.ts), once built
 function checkAuthEnv(values) {

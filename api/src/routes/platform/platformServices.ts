@@ -22,7 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { PLATFORM_LIST, AUTH_SERVICE_PLATFORM_RELATION_NAME, PLATFORM_TYPE, AUTH_SERVICE_RELATION_TYPE_PTR_LST, REGISTER_KEY_TYPE, AUTH_SERVICE_INFO_ADMIN_RELATION_NAME, INFO_ADMIN, AUTH_SERVICE_APP_PROFILE_RELATION_NAME, AUTH_SERVICE_USER_PROFILE_RELATION_NAME, AUTH_SERVICE_LOG_RELATION_NAME, EVENTS_NAMES, EVENTS_REQUEST_NAMES, PLATFORM_LOG_CATEGORY_NAME, CONNECTION_METHODS, PLATFORM_TO_LOGIN_SERVER } from "../../constant";
+import { PLATFORM_LIST, AUTH_SERVICE_PLATFORM_RELATION_NAME, PLATFORM_TYPE, AUTH_SERVICE_RELATION_TYPE_PTR_LST, AUTH_SERVICE_INFO_ADMIN_RELATION_NAME, INFO_ADMIN, AUTH_SERVICE_APP_PROFILE_RELATION_NAME, AUTH_SERVICE_USER_PROFILE_RELATION_NAME, AUTH_SERVICE_LOG_RELATION_NAME, EVENTS_NAMES, EVENTS_REQUEST_NAMES, PLATFORM_LOG_CATEGORY_NAME, CONNECTION_METHODS, PLATFORM_TO_LOGIN_SERVER } from "../../constant";
 import { SPINAL_RELATION_PTR_LST_TYPE, SpinalContext, SpinalNode } from "spinal-env-viewer-graph-service";
 import { OperationError } from "../../utilities/operation-error";
 import { HttpStatusCode } from "../../utilities/http-status-code";
@@ -139,19 +139,17 @@ export class PlatformService {
 	public async getPlateforms(): Promise<IPlatform[]> {
 		const platforms = await this.getPlatformsNodes();
 
-		return Promise.all(platforms.map(async (platform) => {
-			const [userProfiles, appProfiles, loginServers] = await Promise.all([
-				platform.getChildren(AUTH_SERVICE_USER_PROFILE_RELATION_NAME),
-				platform.getChildren(AUTH_SERVICE_APP_PROFILE_RELATION_NAME),
-				platform.getChildren(PLATFORM_TO_LOGIN_SERVER),
-			]);
-			return {
-				...this._formatPlatform(platform),
-				userProfiles: userProfiles.length,
-				appProfiles: appProfiles.length,
-				loginServers: loginServers.length,
-			};
-		}));
+		return Promise.all(
+			platforms.map(async (platform) => {
+				const [userProfiles, appProfiles, loginServers] = await Promise.all([platform.getChildren(AUTH_SERVICE_USER_PROFILE_RELATION_NAME), platform.getChildren(AUTH_SERVICE_APP_PROFILE_RELATION_NAME), platform.getChildren(PLATFORM_TO_LOGIN_SERVER)]);
+				return {
+					...this._formatPlatform(platform),
+					userProfiles: userProfiles.length,
+					appProfiles: appProfiles.length,
+					loginServers: loginServers.length,
+				};
+			}),
+		);
 	}
 
 	public async getPlateform(id: string): Promise<IPlatform> {
@@ -221,10 +219,7 @@ export class PlatformService {
 			const codes = await SpinalUniqueCodeService.getInstance().getAllCodes();
 			unlinkCodeProfilesForPlatform(String(platform.getId().get()), codes);
 
-			const [userProfiles, appProfiles] = await Promise.all([
-				platform.getChildren(AUTH_SERVICE_USER_PROFILE_RELATION_NAME),
-				platform.getChildren(AUTH_SERVICE_APP_PROFILE_RELATION_NAME),
-			]);
+			const [userProfiles, appProfiles] = await Promise.all([platform.getChildren(AUTH_SERVICE_USER_PROFILE_RELATION_NAME), platform.getChildren(AUTH_SERVICE_APP_PROFILE_RELATION_NAME)]);
 			for (const profile of [...userProfiles, ...appProfiles]) {
 				await deleteProfileAndUnlinkAssignments(profile, codes);
 			}
@@ -262,9 +257,7 @@ export class PlatformService {
 		const validInput = typeof clientId === "string" && !!clientId && typeof clientSecret === "string" && !!clientSecret && Buffer.byteLength(clientSecret) <= 72;
 		const client = validInput ? await this.getPlatformByClientId(clientId) : undefined;
 		const storedSecret = client?.info.clientSecret?.get();
-		const secretMatches = validInput && storedSecret
-			? await this._verifyClientSecret(clientSecret, storedSecret)
-			: await this._compareWithDummySecret(validInput ? clientSecret : "");
+		const secretMatches = validInput && storedSecret ? await this._verifyClientSecret(clientSecret, storedSecret) : await this._compareWithDummySecret(validInput ? clientSecret : "");
 
 		if (!client || !secretMatches || client.info.statusPlatform?.get() !== statusPlatform.connected) {
 			this.platformSecretAttempts.registerFailure(attemptKey, ip);
@@ -279,8 +272,7 @@ export class PlatformService {
 		if (currentToken) {
 			try {
 				const decoded = TokensService.getInstance().decodeToken(currentToken);
-				if (decoded.actor === "platform" && decoded.platformName === client.getName().get()
-					&& hasValidBosAdminTokenLifetime(decoded) && decoded.exp > Math.floor(Date.now() / 1000) + 5) {
+				if (decoded.actor === "platform" && decoded.platformName === client.getName().get() && hasValidBosAdminTokenLifetime(decoded) && decoded.exp > Math.floor(Date.now() / 1000) + 5) {
 					return currentToken;
 				}
 			} catch (error) {
@@ -315,57 +307,6 @@ export class PlatformService {
 		return graph.addContext(context);
 	}
 
-	public async createRegisterKeyNode(): Promise<IRegisterKeyObject> {
-		const context = await this.getRegisterKeyContext();
-
-		const regesterKeyNode = new SpinalNode("registerKey", REGISTER_KEY_TYPE);
-		regesterKeyNode.info.add_attr("value", this.generateRegisterKey());
-
-		const res = await context.addChildInContext(regesterKeyNode, AUTH_SERVICE_INFO_ADMIN_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context);
-		setEnvValue("REGISTER_KEY", res.info.value.get());
-
-		return {
-			id: res.getId().get(),
-			type: res.getType().get(),
-			name: res.getName().get(),
-			value: res.info.value.get(),
-		};
-	}
-
-	public generateRegisterKey() {
-		if (process.env.REGISTER_KEY) return process.env.REGISTER_KEY;
-
-		const generator = require("generate-password");
-		const registerKey = generator.generate({ length: 20, numbers: true });
-		return registerKey;
-	}
-
-	public async updateRegisterKeyNode(): Promise<IRegisterKeyObject> {
-		const child = await this.getRegisterKeySpinalNode();
-		if (!child) throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
-
-		child.info.value.set(this.generateRegisterKey());
-
-		return {
-			id: child.getId().get(),
-			type: child.getType().get(),
-			name: child.getName().get(),
-			value: child.info.value.get(),
-		};
-	}
-
-	public async getRegisterKeyNode(): Promise<IRegisterKeyObject> {
-		const found = await this.getRegisterKeySpinalNode();
-		if (!found) throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
-
-		return {
-			id: found.getId().get(),
-			type: found.getType().get(),
-			name: found.getName().get(),
-			value: found.info.value.get(),
-		};
-	}
-
 	public generateTokenBosAdmin(platformInfo: any) {
 		const secret = TokensService.getInstance().generateTokenKey();
 		const platformName = typeof platformInfo === "string" ? platformInfo : platformInfo?.name;
@@ -391,8 +332,11 @@ export class PlatformService {
 			const currentScopes = Array.isArray(value)
 				? value.filter((scope): scope is string => typeof scope === "string" && scope.length > 0)
 				: typeof value === "string"
-					? value.split(" ").map((scope) => scope.trim()).filter(Boolean)
-					: [];
+				? value
+						.split(" ")
+						.map((scope) => scope.trim())
+						.filter(Boolean)
+				: [];
 			const mergedScopes = Array.from(new Set([...currentScopes, ...requiredScopes]));
 			if (mergedScopes.length === currentScopes.length && mergedScopes.every((scope, index) => scope === currentScopes[index])) continue;
 
@@ -515,9 +459,7 @@ export class PlatformService {
 				maxAge: BOS_REQUEST_TOKEN_TTL_SECONDS,
 			});
 			const now = Math.floor(Date.now() / 1000);
-			return typeof claims === "object" && claims.actor === BOS_REQUEST_TOKEN_ACTOR && claims.operation === operation
-				&& typeof claims.iat === "number" && claims.iat <= now && typeof claims.exp === "number"
-				&& claims.exp - claims.iat <= BOS_REQUEST_TOKEN_TTL_SECONDS;
+			return typeof claims === "object" && claims.actor === BOS_REQUEST_TOKEN_ACTOR && claims.operation === operation && typeof claims.iat === "number" && claims.iat <= now && typeof claims.exp === "number" && claims.exp - claims.iat <= BOS_REQUEST_TOKEN_TTL_SECONDS;
 		} catch (error) {
 			if (error instanceof jwt.JsonWebTokenError) return false;
 			throw error;

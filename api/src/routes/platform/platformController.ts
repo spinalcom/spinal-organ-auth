@@ -182,19 +182,6 @@ export class PlatformsController extends Controller {
 		}
 	}
 
-	@Security("jwt", [SCOPES.authAdmin, SCOPES.registerKeyUpdate])
-	@Post("/registerKey")
-	public async updateRegisterKeyNode(): Promise<IRegisterKeyObject | { error: string }> {
-		try {
-			const updated = await PlatformService.getInstance().updateRegisterKeyNode();
-			this.setStatus(HttpStatusCode.OK);
-			return updated;
-		} catch (error: any) {
-			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
-			return { error: error.message };
-		}
-	}
-
 	// The service validates the stored, signed platform credential itself so a
 	// recently expired token can be renewed without being rejected by the JWT middleware.
 	@Security("all")
@@ -238,8 +225,7 @@ export class PlatformsController extends Controller {
 	@Post("/verifyBosRequest")
 	public async verifyBosRequest(@Request() request: express.Request, @Body() body: { token: string; operation: BosRequestOperation }): Promise<{ valid: boolean }> {
 		const principal = (request as express.Request & { user?: { actor?: string; platformId?: string } }).user;
-		const valid = principal?.actor === "platform" && typeof principal.platformId === "string" && !!principal.platformId
-			&& PlatformService.getInstance().verifyBosRequestToken(body.token, principal.platformId, body.operation);
+		const valid = principal?.actor === "platform" && typeof principal.platformId === "string" && !!principal.platformId && PlatformService.getInstance().verifyBosRequestToken(body.token, principal.platformId, body.operation);
 		this.setHeader("Cache-Control", "no-store");
 		this.setStatus(valid ? HttpStatusCode.OK : HttpStatusCode.FORBIDDEN);
 		return { valid };

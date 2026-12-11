@@ -2003,30 +2003,6 @@
 				"type": "object",
 				"additionalProperties": false
 			},
-			"IRegisterKeyObject": {
-				"properties": {
-					"id": {
-						"type": "string"
-					},
-					"name": {
-						"type": "string"
-					},
-					"type": {
-						"type": "string"
-					},
-					"value": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"id",
-					"name",
-					"type",
-					"value"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
 			"BosRequestOperation": {
 				"type": "string",
 				"enum": [
@@ -4735,50 +4711,6 @@
 				]
 			}
 		},
-		"/platforms/registerKey": {
-			"post": {
-				"operationId": "UpdateRegisterKeyNode",
-				"responses": {
-					"200": {
-						"description": "Ok",
-						"content": {
-							"application/json": {
-								"schema": {
-									"anyOf": [
-										{
-											"$ref": "#/components/schemas/IRegisterKeyObject"
-										},
-										{
-											"properties": {
-												"error": {
-													"type": "string"
-												}
-											},
-											"required": [
-												"error"
-											],
-											"type": "object"
-										}
-									]
-								}
-							}
-						}
-					}
-				},
-				"tags": [
-					"Platforms"
-				],
-				"security": [
-					{
-						"jwt": [
-							"authAdmin",
-							"registerKey:update"
-						]
-					}
-				],
-				"parameters": []
-			}
-		},
 		"/platforms/updatePlatformToken": {
 			"post": {
 				"operationId": "UpdatePlatformToken",
@@ -5012,92 +4944,6 @@
 						}
 					}
 				]
-			}
-		},
-		"/registerKey": {
-			"post": {
-				"operationId": "UpdateRegisterKeyNode",
-				"responses": {
-					"200": {
-						"description": "Ok",
-						"content": {
-							"application/json": {
-								"schema": {
-									"anyOf": [
-										{
-											"$ref": "#/components/schemas/IRegisterKeyObject"
-										},
-										{
-											"properties": {
-												"error": {
-													"type": "string"
-												}
-											},
-											"required": [
-												"error"
-											],
-											"type": "object"
-										}
-									]
-								}
-							}
-						}
-					}
-				},
-				"tags": [
-					"RegisterKey"
-				],
-				"security": [
-					{
-						"jwt": [
-							"authAdmin",
-							"registerKey:update"
-						]
-					}
-				],
-				"parameters": []
-			},
-			"get": {
-				"operationId": "GetRegisterKeyNode",
-				"responses": {
-					"200": {
-						"description": "Ok",
-						"content": {
-							"application/json": {
-								"schema": {
-									"anyOf": [
-										{
-											"$ref": "#/components/schemas/IRegisterKeyObject"
-										},
-										{
-											"properties": {
-												"error": {
-													"type": "string"
-												}
-											},
-											"required": [
-												"error"
-											],
-											"type": "object"
-										}
-									]
-								}
-							}
-						}
-					}
-				},
-				"tags": [
-					"RegisterKey"
-				],
-				"security": [
-					{
-						"jwt": [
-							"authAdmin",
-							"registerKey:read"
-						]
-					}
-				],
-				"parameters": []
 			}
 		},
 		"/register": {

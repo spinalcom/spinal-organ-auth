@@ -21,38 +21,38 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
-import { Controller, Get, Post, Route, Security, Tags } from "tsoa";
-import { IRegisterKeyObject } from "./platform.model";
-import { PlatformService } from "./platformServices";
-import { HttpStatusCode } from "../../utilities/http-status-code";
-import { SCOPES } from "../../constant";
+// import { Controller, Get, Post, Route, Security, Tags } from "tsoa";
+// import { IRegisterKeyObject } from "./platform.model";
+// import { PlatformService } from "./platformServices";
+// import { HttpStatusCode } from "../../utilities/http-status-code";
+// import { SCOPES } from "../../constant";
 
-@Tags("RegisterKey")
-@Route("registerKey")
-export class RegisterKeyController extends Controller {
-	@Security("jwt", [SCOPES.authAdmin, SCOPES.registerKeyUpdate])
-	@Post()
-	public async updateRegisterKeyNode(): Promise<IRegisterKeyObject | { error: string }> {
-		try {
-			const newRegisterKey = await PlatformService.getInstance().updateRegisterKeyNode();
-			this.setStatus(HttpStatusCode.OK);
-			return newRegisterKey;
-		} catch (error: any) {
-			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
-			return { error: error.message };
-		}
-	}
+// @Tags("RegisterKey")
+// @Route("registerKey")
+// export class RegisterKeyController extends Controller {
+// 	@Security("jwt", [SCOPES.authAdmin, SCOPES.registerKeyUpdate])
+// 	@Post()
+// 	public async updateRegisterKeyNode(): Promise<IRegisterKeyObject | { error: string }> {
+// 		try {
+// 			const newRegisterKey = await PlatformService.getInstance().updateRegisterKeyNode();
+// 			this.setStatus(HttpStatusCode.OK);
+// 			return newRegisterKey;
+// 		} catch (error: any) {
+// 			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
+// 			return { error: error.message };
+// 		}
+// 	}
 
-	@Security("jwt", [SCOPES.authAdmin, SCOPES.registerKeyRead])
-	@Get()
-	public async getRegisterKeyNode(): Promise<IRegisterKeyObject | { error: string }> {
-		try {
-			const registerKey = await PlatformService.getInstance().getRegisterKeyNode();
-			this.setStatus(HttpStatusCode.OK);
-			return registerKey;
-		} catch (error: any) {
-			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
-			return { error: error.message };
-		}
-	}
-}
+// 	@Security("jwt", [SCOPES.authAdmin, SCOPES.registerKeyRead])
+// 	@Get()
+// 	public async getRegisterKeyNode(): Promise<IRegisterKeyObject | { error: string }> {
+// 		try {
+// 			const registerKey = await PlatformService.getInstance().getRegisterKeyNode();
+// 			this.setStatus(HttpStatusCode.OK);
+// 			return registerKey;
+// 		} catch (error: any) {
+// 			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
+// 			return { error: error.message };
+// 		}
+// 	}
+// }

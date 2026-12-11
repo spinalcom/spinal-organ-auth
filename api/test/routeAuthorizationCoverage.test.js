@@ -33,6 +33,8 @@ describe("route authorization coverage", () => {
             const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
             for (let routeLine = 0; routeLine < lines.length; routeLine += 1) {
                 if (!/@(?:Get|Post|Put|Delete|Patch)\(/.test(lines[routeLine])) continue;
+                // a commented-out route (// @Post(...)) is not served by tsoa
+                if (/^\s*\/\//.test(lines[routeLine])) continue;
 
                 let methodLine = routeLine + 1;
                 while (methodLine < lines.length && !/public\s+async\s+\w+/.test(lines[methodLine])) methodLine += 1;

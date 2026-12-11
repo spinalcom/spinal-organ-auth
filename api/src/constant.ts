@@ -38,7 +38,6 @@ export const USER_PROFILE_TYPE = "AuthServiceUserProfile";
 export const APP_PROFILE_TYPE = "AuthServiceAPPProfile";
 export const TOKEN_TYPE = "AuthServiceToken";
 export const INFO_ADMIN_TYPE = "AuthServiceInfoAdmin";
-export const REGISTER_KEY_TYPE = "AuthServiceRegisterKey";
 export const LOG_TYPE = "AuthServiceLogs";
 export const USER_LOG_CATEGORY_TYPE = "AuthServiceUserLogCategory";
 export const APPLICATION_LOG_CATEGORY_TYPE = "AuthServiceApplicationLogCategory";

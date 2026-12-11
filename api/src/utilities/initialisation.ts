@@ -11,16 +11,7 @@ import loginService from "../routes/loginServer/loginServerService";
 import SpinalUniqueCodeService from "../routes/uniqueCode/codeService";
 
 export async function initAllServices(contexts: SpinalContext[]) {
-	const promises = [
-		AuthorizationCodeService.getInstance().init(),
-		RefreshTokenService.getInstance().init(),
-		SpinalUniqueCodeService.getInstance().init(),
-		initLogsService(contexts),
-		initTokenService(contexts),
-		initUserService(contexts),
-		initPlatformService(),
-		initLoginServer(contexts),
-	]
+	const promises = [AuthorizationCodeService.getInstance().init(), RefreshTokenService.getInstance().init(), SpinalUniqueCodeService.getInstance().init(), initLogsService(contexts), initTokenService(contexts), initUserService(contexts), initPlatformService(), initLoginServer(contexts)];
 	return Promise.all(promises);
 }
 
@@ -92,21 +83,20 @@ export async function initPlatformService() {
 	return revokedTokens;
 }
 
-export async function createOrGetRegisterKey(contexts: SpinalContext[]) {
-	const context = contexts.find((context) => context.getName().get() === INFO_ADMIN);
-	if (context) {
-		let nodes = await context.getChildren(AUTH_SERVICE_INFO_ADMIN_RELATION_NAME);
-		if (nodes.length === 0) {
-			let res = await PlatformService.getInstance().createRegisterKeyNode();
+// export async function createOrGetRegisterKey(contexts: SpinalContext[]) {
+// 	const context = contexts.find((context) => context.getName().get() === INFO_ADMIN);
+// 	if (context) {
+// 		let nodes = await context.getChildren(AUTH_SERVICE_INFO_ADMIN_RELATION_NAME);
+// 		if (nodes.length === 0) {
+// 			let res = await PlatformService.getInstance().createRegisterKeyNode();
 
-			if (res) {
-				console.log("register key created ...", res);
-				return res;
-			}
-		}
-	}
-}
-
+// 			if (res) {
+// 				console.log("register key created ...", res);
+// 				return res;
+// 			}
+// 		}
+// 	}
+// }
 
 export async function initLoginServer(contexts: SpinalContext[]) {
 	const context = contexts.find((context) => context.getName().get() === LOGIN_SERVER_CONTEXT_NAME);
