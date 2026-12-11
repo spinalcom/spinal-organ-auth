@@ -3,6 +3,7 @@ const { SCOPES } = require("../src/constant");
 const { getApplicationScopes, getCodeScopes, getPlatformScopes, getSessionScopes, getUserScopes } = require("../src/scopes");
 const { UserService } = require("../src/routes/authUser/userService");
 const { TokensService } = require("../src/routes/tokens/tokenService");
+const { readStoredJson } = require("../src/utilities/storedJson");
 const { PlatformService } = require("../src/routes/platform/platformServices");
 
 const scalar = (value) => ({ get: () => value });
@@ -90,8 +91,11 @@ describe("scope assignment", () => {
             const applicationToken = await service.createToken(node, { applicationId: "actor-id" }, [], "application");
             const codeToken = await service.createToken(node, { codeId: "actor-id" }, [], "code");
 
-            assert.deepEqual(applicationToken.info.scope.get(), getApplicationScopes());
-            assert.deepEqual(codeToken.info.scope.get(), getCodeScopes());
+            // stored as one JSON string, not as a list of models (see utilities/storedJson)
+            assert.equal(typeof applicationToken.info.scope.get(), "string");
+            assert.deepEqual(readStoredJson(applicationToken.info.scope, []), getApplicationScopes());
+            assert.deepEqual(readStoredJson(codeToken.info.scope, []), getCodeScopes());
+            assert.deepEqual(readStoredJson(codeToken.info.platformList, null), []);
         } finally {
             service.addTokenToContext = originalAddTokenToContext;
             if (originalSecret === undefined) delete process.env.TOKEN_SECRET;

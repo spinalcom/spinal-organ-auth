@@ -1,3 +1,4 @@
+import { readStoredJson } from "../../utilities/storedJson";
 import * as express from "express";
 import { SpinalNode } from "spinal-model-graph";
 import { USER_TYPE } from "../../constant";
@@ -35,7 +36,7 @@ export async function convertSSOData(userData: ISSOUser, platform: IPlatform) {
 		createdToken: tokenNode.info.createdToken.get(),
 		expieredToken: tokenNode.info.expieredToken.get(),
 		userId: tokenNode.info.userId?.get(),
-		platformList: tokenNode.info.platformList?.get() || [],
+		platformList: readStoredJson<any[]>(tokenNode.info.platformList, []),
 	};
 }
 

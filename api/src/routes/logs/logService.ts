@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { removeNodesOneByOne } from "../../utilities/removeNodes";
 import { LOG_TYPE, AUTH_SERVICE_LOG_RELATION_NAME, AUTH_SERVICE_LOG_CATEGORY_RELATION_NAME, LOG_LIST, USER_LOG_CATEGORY_TYPE, APPLICATION_LOG_CATEGORY_TYPE, PLATFORM_LOG_CATEGORY_TYPE, ADMIN_LOG_CATEGORY_TYPE, USER_LOG_EVENT_TYPE, APPLICATION_LOG_EVENT_TYPE, PLATFORM_LOG_EVENT_TYPE, ADMIN_LOG_EVENT_TYPE, USER_REQUEST_EVENT_LOG_TYPE, APPLICATION_REQUEST_EVENT_LOG_TYPE, PLATFORM_REQUEST_EVENT_LOG_TYPE, ADMIN_REQUEST_EVENT_LOG_TYPE, AUTH_SERVICE_LOG_USER_EVENT_RELATION_NAME, AUTH_SERVICE_LOG_APPLICATION_EVENT_RELATION_NAME, AUTH_SERVICE_LOG_PLATFORM_EVENT_RELATION_NAME, AUTH_SERVICE_LOG_ADMIN_EVENT_RELATION_NAME, AUTH_SERVICE_LOG_REQUEST_EVENT_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, USER_LOG_TYPE, PLATFORM_LIST, AUTH_SERVICE_PLATFORM_RELATION_NAME, USER_LOG_CATEGORY_NAME, APPLICATION_LOG_CATEGORY_NAME, PLATFORM_LOG_CATEGORY_NAME, ADMIN_LOG_CATEGORY_NAME, EVENTS_NAMES, EVENTS_REQUEST_NAMES } from "../../constant";
 import { SpinalGraphService, SpinalGraph, SpinalContext, SpinalNode } from "spinal-env-viewer-graph-service";
 import SpinalMiddleware from "../../spinalMiddleware";
@@ -311,14 +312,7 @@ export class LogsService {
 		logs.sort((a, b) => comparerParDate(a.info.get(), b.info.get()));
 
 		const limitdelete = logs.length - this.getLogLimit();
-		const promise = [];
-		if (limitdelete > 0) {
-			for (let index = 0; index < limitdelete; index++) {
-				promise.push(logs[index].removeFromGraph());
-			}
-		}
-
-		await Promise.all(promise);
+		if (limitdelete > 0) await removeNodesOneByOne(logs.slice(0, limitdelete));
 	}
 
 	public async getAllEventLogs() {

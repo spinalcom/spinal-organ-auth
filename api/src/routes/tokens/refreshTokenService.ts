@@ -1,3 +1,5 @@
+import { readStoredJson, toStoredJson } from "../../utilities/storedJson";
+import { removeNodesOneByOne } from "../../utilities/removeNodes";
 import { SPINAL_RELATION_PTR_LST_TYPE, SpinalContext, SpinalNode } from "spinal-model-graph";
 import SpinalMiddleware from "../../spinalMiddleware";
 import { REFRESH_TOKEN_CONTEXT_NAME, REFRESH_TOKEN_CONTEXT_TO_NODE_RELATION_NAME, REFRESH_TOKEN_CONTEXT_TYPE, REFRESH_TOKEN_TYPE } from "../../constant";
@@ -35,9 +37,9 @@ export class RefreshTokenService {
 			refreshToken: token.refreshToken,
 			refreshTokenExpiresAt: token.refreshTokenExpiresAt.getTime(),
 			createdAt: Date.now(),
-			scope: token.scope || [],
-			client,
-			user,
+			scope: toStoredJson(token.scope || []),
+			client: toStoredJson(client),
+			user: toStoredJson(user),
 		});
 
 		return this.context.addChildInContext(node, REFRESH_TOKEN_CONTEXT_TO_NODE_RELATION_NAME, SPINAL_RELATION_PTR_LST_TYPE, this.context);
@@ -57,18 +59,8 @@ export class RefreshTokenService {
 	public async revokeUserRefreshTokens(userId: string): Promise<number> {
 		const context = this.context || await this.init();
 		const nodes = await context.getChildren(REFRESH_TOKEN_CONTEXT_TO_NODE_RELATION_NAME);
-		const matchingTokens = nodes.filter((node) => node.info?.user?.get?.()?.id === userId);
-		const removed = await Promise.all(
-			matchingTokens.map(async (node) => {
-				try {
-					await node.removeFromGraph();
-					return true;
-				} catch (error) {
-					return false;
-				}
-			}),
-		);
-		return removed.filter(Boolean).length;
+		const matchingTokens = nodes.filter((node) => readStoredJson<any>(node.info?.user, {})?.id === userId);
+		return removeNodesOneByOne(matchingTokens);
 	}
 
 	public async getRefreshToken(refreshToken: string): Promise<SpinalNode | undefined> {
@@ -84,7 +76,6 @@ export class RefreshTokenService {
 	public async purgeInvalidTokens(): Promise<number> {
 		const nodes = await this.context.getChildren(REFRESH_TOKEN_CONTEXT_TO_NODE_RELATION_NAME);
 		const invalid = nodes.filter((node) => !hasValidStoredLifetime(node.info.createdAt?.get(), node.info.refreshTokenExpiresAt?.get(), getRefreshTokenTtlSeconds()));
-		await Promise.all(invalid.map((node) => node.removeFromGraph()));
-		return invalid.length;
+		return removeNodesOneByOne(invalid);
 	}
 }

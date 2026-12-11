@@ -1,3 +1,4 @@
+import { readStoredJson } from "../../utilities/storedJson";
 import { AuthorizationCode, AuthorizationCodeModel, Client, ClientCredentialsModel, Falsey, PasswordModel, RefreshToken, RefreshTokenModel, Token, User } from "@node-oauth/oauth2-server";
 import { ApplicationService } from "../../routes/authApplication/applicationService";
 import { TokensService } from "../../routes/tokens/tokenService";
@@ -79,9 +80,9 @@ export class AuthServerModel implements AuthorizationCodeModel, ClientCredential
 			authType: tokenNode.info?.authType?.get(),
 			accessToken: tokenNode.info.token.get(),
 			accessTokenExpiresAt: (expireDate && new Date(expirationInMilliseconds)) || null,
-			client: tokenNode.info?.client?.get() || {},
-			user: tokenNode.info?.user?.get() || {},
-			...(tokenNode.info.scope && { scope: tokenNode.info.scope.get() }),
+			client: readStoredJson<any>(tokenNode.info?.client, {}),
+			user: readStoredJson<any>(tokenNode.info?.user, {}),
+			...(tokenNode.info.scope && { scope: readStoredJson<string[]>(tokenNode.info.scope, []) }),
 		};
 	}
 
@@ -174,7 +175,12 @@ export class AuthServerModel implements AuthorizationCodeModel, ClientCredential
 		const token = await RefreshTokenService.getInstance().getRefreshToken(refreshToken);
 		if (!token) return null;
 
-		return Object.assign(token.info.get(), { refreshTokenExpiresAt: new Date(token.info.refreshTokenExpiresAt.get()) });
+		return Object.assign(token.info.get(), {
+			scope: readStoredJson<string[]>(token.info.scope, []),
+			client: readStoredJson<any>(token.info.client, {}),
+			user: readStoredJson<any>(token.info.user, {}),
+			refreshTokenExpiresAt: new Date(token.info.refreshTokenExpiresAt.get()),
+		});
 	}
 
 	public revokeToken(token: RefreshToken): Promise<boolean> {
