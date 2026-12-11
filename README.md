@@ -1,276 +1,239 @@
 # Spinal Organ Auth
 
-Spinal Organ Auth is the authentication and authorization layer for SpinalCOM applications.
-It centralizes user and application authentication, access management, and token handling for secure service-to-service and end-user workflows.
+Service d'authentification des applications SpinalCOM : comptes utilisateurs, applications,
+plateformes (BOS), profils, jetons (session, OAuth, SAML, codes uniques). Il comprend une API
+(`api/`) et une interface d'administration Vue 3 (`vue-client/`), servie par l'API.
 
-## Overview
+```
+ navigateur ──► portail ──► API BOS ──► Auth (ce dépôt) ──► hub (SpinalHub)
+                                │                ▲
+                                └────────────────┘  plateforme enregistrée (client ID + secret)
+```
 
-This module is designed to manage:
+- **Sommaire** : [Installation](#installation) · [Premier démarrage](#premier-démarrage) ·
+  [Production](#mise-en-production) · [Mise à jour](#mise-à-jour-dune-installation-existante) ·
+  [Dépannage](#dépannage) · [Référence](#référence)
 
-- User authentication
-- Application authentication
-- Access control and authorization
-- Token issuance and validation
-- Permission and role-based access management
+## Installation
 
-It includes both a user interface for managing authentication and authorization, and an API for integrating these capabilities into SpinalCOM applications.
+### Prérequis
 
-## Usage
+- Node.js 20 ou plus récent, `npm`, et `pm2` pour l'exploitation (`npm i -g pm2`).
+- Un hub SpinalHub démarré, et un compte hub pour Auth (identifiant numérique + mot de passe).
 
-Clone the repository:
+### 1. Récupérer et installer
 
 ```bash
 git clone https://github.com/spinalcom/spinal-organ-auth.git
 cd spinal-organ-auth
+npm run install            # installe api/ et vue-client/
 ```
 
-Install dependencies from the repository root:
+### 2. Créer `api/.env`
 
 ```bash
+cd api
+npm run setup:env
+```
+
+La commande part de `api/.env.example` (la référence de toutes les variables), demande le hub, le
+compte hub, le port, le protocole et le nom du cookie d'administration, et **génère
+`TOKEN_SECRET`** s'il est vide. Elle garde les valeurs déjà présentes et n'affiche aucun secret.
+
+Valeurs indispensables :
+
+| Variable | Rôle |
+|---|---|
+| `SPINALHUB_IP`, `SPINALHUB_PORT` | adresse du hub (sans `http://`) |
+| `SPINAL_USER_ID`, `SPINAL_PASSWORD` | compte hub utilisé par Auth |
+| `TOKEN_SECRET` | signe les jetons et la session ; **stable** : le changer invalide toutes les sessions |
+| `REQUESTS_PORT` | port de l'API et de l'interface |
+| `SERVER_PROTOCOL`, `SSL_CERT_PATH`, `SSL_KEY_PATH` | HTTPS servi par Node (sinon derrière un proxy TLS) |
+| `AUTH_COOKIE_NAME` | cookie de la session d'administration, **distinct de tout cookie de projet** (`auth_token`) |
+| `CORS_ORIGINS` | vide si l'interface est servie par l'API (cas normal) |
+
+### 3. Vérifier, compiler, démarrer
+
+```bash
+npm run check:env          # dans api/ : contrôle du .env sans démarrer
+cd ..
+npm run build              # compile l'API et l'interface
+pm2 start api/index.js --name spinal-organ-auth-<REQUESTS_PORT>
+pm2 save
+```
+
+`npm run start` (à la racine) compile puis démarre sans pm2. L'interface est servie par l'API, sur
+le même port.
+
+## Premier démarrage
+
+1. **Mot de passe `authAdmin`** : à sa création, il est généré et écrit dans
+   `api/.auth-admin-initial-password` (lisible par le seul propriétaire, ignoré par Git).
+   Récupérez-le par un canal sûr, connectez-vous, changez-le : le fichier est alors supprimé.
+2. **Créer la plateforme du BOS** : menu des plateformes, nouvelle plateforme. Auth affiche son
+   *client ID* et, **une seule fois**, son *client secret*. Saisissez-les avec l'URL d'Auth dans
+   l'administration du BOS (voir le README de `spinal-organ-api-bos-config`).
+3. **Profils et utilisateurs** : à la création d'un utilisateur ou d'une application, Auth génère
+   le mot de passe ou le secret et ne l'affiche qu'une fois.
+
+## Mise en production
+
+- [ ] HTTPS : `SERVER_PROTOCOL=https` avec certificat, ou proxy TLS devant Auth.
+- [ ] `AUTH_COOKIE_SECURE=true` ; `AUTH_COOKIE_SAME_SITE=lax` (`none` seulement si l'interface et
+      l'API sont sur des sites différents) ; `AUTH_COOKIE_DOMAIN` vide.
+- [ ] `NODE_TLS_REJECT_UNAUTHORIZED=1`.
+- [ ] `TOKEN_SECRET` aléatoire (≥ 32 octets), conservé dans un gestionnaire de secrets.
+- [ ] Mot de passe `authAdmin` changé.
+- [ ] Durées de vie des jetons (`*_TTL_MINUTES`) et des codes (`UNIQUE_CODE_*`) relues.
+
+## Mise à jour d'une installation existante
+
+```bash
+git pull
 npm run install
-```
-
-Alternatively, install dependencies separately in the `api` and `vue-client` folders:
-
-```bash
-cd api && npm i
-cd ../vue-client && npm i
-```
-
-Build the interface and API from the repository root:
-
-```bash
+cd api && npm run check:env && cd ..
 npm run build
+pm2 restart spinal-organ-auth-<REQUESTS_PORT>
 ```
 
-Alternatively, run the same build command in both the `api` and `vue-client` folders.
+Étapes propres aux versions récentes :
 
-Copy the documented template, then replace every environment-specific value:
+| Depuis | À faire |
+|---|---|
+| Jetons `AuthPlatform` | Mettre à jour Auth et l'API BOS ensemble : les anciens jetons inverses permanents sont refusés. |
+| BOS enregistré sans secret client enregistré | Plateforme existante → **Rotate client secret**, puis **Configure client secret** côté BOS. Ne pas créer de nouvelle plateforme. |
+| Connecteur 2.5.30, jetons stockés en JSON | Rien à faire : les anciens jetons restent lisibles. Si le hub plante dès qu'Auth démarre, voir [Dépannage](#le-hub-redémarre-dès-quauth-se-connecte). |
+
+## Dépannage
+
+| Symptôme | Cause probable |
+|---|---|
+| Auth s'arrête au démarrage en nommant une variable | `api/.env` invalide : `npm run setup:env` (dans `api/`). `ENV_CHECK=warn` démarre quand même (urgence seulement). |
+| Mot de passe `authAdmin` perdu | `npm run update:auth-admin-password` (dans `api/`) : le nouveau mot de passe s'affiche une fois. |
+| Secret d'une application ou d'une plateforme perdu | **Rotate client secret** dans l'interface, ou `POST /applications/{id}/rotateSecret`, `POST /platforms/{id}/rotateSecret`. |
+| Compte verrouillé | Attendre `ACCOUNT_LOCK_DURATION_MINUTES`, ou réinitialiser son mot de passe (`POST /users/{id}/resetPassword`). |
+| Connexion SAML refusée | Voir [Serveurs de connexion SAML](#serveurs-de-connexion-saml) (signature de la réponse). |
+
+### Le hub redémarre dès qu'Auth se connecte
+
+Le hub plante (SIGSEGV dans `ModelWithAttr::write_ujs`) quand une liste de jetons d'Auth pointe
+vers un objet qu'il n'a plus. Charger cette liste fait planter le hub ; la réparation la détache
+sans la charger. Les jetons de la catégorie sont perdus : les utilisateurs se reconnectent.
 
 ```bash
-cp api/.env.example api/.env
+cp <hub>/memory/dump.db <hub>/memory/dump.db.avant-reparation    # sauvegarde
+cd api
+npm run repair:token-list                                        # montre ce qui serait détaché
+npm run repair:token-list -- --apply                             # détache la liste "User Token"
+npm run repair:token-list -- --category "Application Token" --apply
 ```
 
-`api/.env.example` is the source of truth for every variable. Keep `api/.env`
-outside source control and use a secret manager in production.
+Le hub n'écrit le changement sur disque qu'à sa sauvegarde suivante (minute 5 de chaque heure) :
+ne le redémarrez pas avant, ou relancez la commande.
 
-Example configuration:
+## Référence
 
-```dotenv
-# Hub info
-ORGAN_NAME="Spinal-organ-auth"
-SPINAL_USER_ID="admin"
-SPINALHUB_IP="127.0.0.1"
-SPINAL_PASSWORD="change-me"
-SPINALHUB_PORT="7777"
-SPINAL_DTWIN_PATH=""
+### Secrets et durées de vie
 
-# Auth info
-TOKEN_SECRET=""
-SESSION_SECRET=""
-MAX_LOGIN_ATTEMPTS="5"
-ACCOUNT_LOCK_DURATION_MINUTES="15"
-TOKEN_BOS_ADMIN=""
-BOS_ADMIN_TOKEN_TTL_MINUTES="1440"
-BOS_ADMIN_TOKEN_RENEWAL_GRACE_MINUTES="10"
-CODE_TOKEN_TTL_MINUTES="10"
-USER_TOKEN_TTL_MINUTES="1440"
-APPLICATION_TOKEN_TTL_MINUTES="1440"
-PASSWORD_CHANGE_TOKEN_TTL_MINUTES="15"
-REFRESH_TOKEN_TTL_MINUTES="10080"
-AUTHORIZATION_CODE_TTL_MINUTES="5"
-UNIQUE_CODE_LENGTH="32"
-UNIQUE_CODE_TTL_MINUTES="10"
-REGISTER_KEY=""
+| Variable | Défaut | Limite | Rôle |
+|---|---|---|---|
+| `TOKEN_SECRET` | généré par `setup:env` | ≥ 32 octets | signe les jetons et la session Express |
+| `TOKEN_BOS_ADMIN` | vide | | jeton administrateur BOS optionnel |
+| `BOS_ADMIN_TOKEN_TTL_MINUTES` | 1440 | aucune | identifiant d'une plateforme BOS ; ceux qui dépassent la politique sont révoqués au démarrage |
+| `BOS_ADMIN_TOKEN_RENEWAL_GRACE_MINUTES` | 10 | 15 | après expiration, l'identifiant peut seulement être échangé contre un nouveau |
+| `USER_TOKEN_TTL_MINUTES` | 1440 | 1440 | session utilisateur |
+| `APPLICATION_TOKEN_TTL_MINUTES` | 1440 | 1440 | jeton d'application |
+| `CODE_TOKEN_TTL_MINUTES` | 10 | 15 | session ouverte par un code unique |
+| `PASSWORD_CHANGE_TOKEN_TTL_MINUTES` | 15 | 15 | session restreinte au changement de mot de passe |
+| `REFRESH_TOKEN_TTL_MINUTES` | 10080 | 43200 | jeton de rafraîchissement OAuth |
+| `AUTHORIZATION_CODE_TTL_MINUTES` | 5 | 10 | code d'autorisation OAuth |
+| `UNIQUE_CODE_LENGTH` | 32 | 8 à 128 | longueur des codes de connexion |
+| `UNIQUE_CODE_TTL_MINUTES` | 10 | 15 | validité d'un code avant échange |
 
-# Server info
-REQUESTS_PORT="3000"
-LIMIT_LOG="3000"
+Générer un secret : `openssl rand -base64 48`.
 
-SERVER_PROTOCOL="http" # https / http
-SSL_CERT_PATH=""
-SSL_KEY_PATH=""
-NODE_TLS_REJECT_UNAUTHORIZED="1"
+### Identifiants générés
 
-# CORS / cookie authentication
-# Comma-separated exact origins of browser clients that call this API with credentials.
-# Required for cross-site HttpOnly cookie authentication; use HTTPS in production.
-CORS_ORIGINS=""
-AUTH_COOKIE_NAME="auth_token"
-AUTH_COOKIE_SECURE=""
-AUTH_COOKIE_DOMAIN=""
-# Use "none" only when the Vue client and API are on different sites (HTTPS required).
-AUTH_COOKIE_SAME_SITE="lax"
-```
+Les mots de passe des utilisateurs et les identifiants des applications et plateformes sont générés
+par l'API : n'envoyez pas `password`, `clientId` ni `clientSecret` à la création. La valeur en
+clair n'est renvoyée que par la réponse de création (`Cache-Control: no-store`) et affichée une
+fois par l'interface ; les listes et détails ne la renvoient jamais.
 
-### Secrets
+Les secrets clients sont stockés hachés (bcrypt). Les anciens secrets en clair restent acceptés et
+sont hachés à leur prochaine utilisation réussie. `POST /users/{userId}/resetPassword` génère un
+mot de passe temporaire et oblige l'utilisateur à le changer.
 
-- `TOKEN_SECRET`: random value of at least 32 bytes used to sign JWTs. Keep it
-  stable; changing it invalidates every active token.
-- `SESSION_SECRET`: separate random value of at least 32 bytes used by Express
-  sessions. Do not reuse `TOKEN_SECRET`.
-- `REGISTER_KEY`: random secret shared during platform registration.
-- `TOKEN_BOS_ADMIN`: optional BOS administrator token; leave it empty when the
-  integration does not use it.
-- `BOS_ADMIN_TOKEN_TTL_MINUTES`: lifetime of a BOS platform administrator
-  credential. It defaults to 1440 minutes (24 hours). Any positive integer can
-  be configured; this setting deliberately has no upper limit. Existing
-  credentials exceeding the configured policy are revoked at startup.
-- `BOS_ADMIN_TOKEN_RENEWAL_GRACE_MINUTES`: renewal-only window after a BOS
-  credential expires. It defaults to 10 minutes and is capped at 15 minutes.
-  During this window, the stored signed credential can only be exchanged for a
-  new one; it cannot access protected routes. An already registered BOS
-  platform can also obtain a short-lived access token at
-  `POST /platforms/renewPlatformToken` using its `clientId` and `clientSecret`
-  over HTTPS. This does not re-register it. For Auth-to-BOS synchronization
-  and login configuration, Auth signs a fresh 60-second token for the
-  destination platform and operation. BOS verifies it via
-  `POST /platforms/verifyBosRequest` using its own platform credential. Both
-  services must be updated together; permanent reverse tokens are rejected.
-- `CODE_TOKEN_TTL_MINUTES`: lifetime, in minutes, of a session issued from a
-  one-time code. It defaults to 10 minutes and is capped at 15 minutes.
-- `USER_TOKEN_TTL_MINUTES`: lifetime, in minutes, of a user session. It
-  defaults to 1440 minutes (24 hours) and cannot exceed that value.
-- `APPLICATION_TOKEN_TTL_MINUTES`: absolute lifetime of an application access
-  token. It defaults to and is capped at 1440 minutes (24 hours).
-- `PASSWORD_CHANGE_TOKEN_TTL_MINUTES`: absolute lifetime of a restricted
-  password-change session. It defaults to and is capped at 15 minutes.
-- `REFRESH_TOKEN_TTL_MINUTES`: absolute lifetime of an OAuth refresh token. It
-  defaults to 10080 minutes (7 days) and is capped at 43200 minutes (30 days).
-- `AUTHORIZATION_CODE_TTL_MINUTES`: absolute lifetime of an OAuth authorization
-  code. It defaults to 5 minutes and is capped at 10 minutes.
-- `UNIQUE_CODE_LENGTH`: length of cryptographically generated login codes. It
-  defaults to 32 characters, requires at least 8 characters, and is capped at
-  128 characters.
-- `UNIQUE_CODE_TTL_MINUTES`: validity of a one-time login code before it is
-  exchanged for a session. It defaults to 10 minutes and is capped at 15
-  minutes.
+### Plateformes BOS
 
-Generate a suitable secret with:
+Une plateforme déjà enregistrée obtient un jeton d'accès court avec
+`POST /platforms/renewPlatformToken` (`clientId`, `clientSecret`, en HTTPS), sans se
+réenregistrer. Pour la synchronisation et la configuration de connexion, Auth signe pour le BOS un
+jeton de 60 secondes limité à la plateforme et à l'opération ; le BOS le vérifie avec
+`POST /platforms/verifyBosRequest`.
+
+### Cookie et CORS
+
+Gardez un nom de cookie propre à Auth (`auth_token`) pour que la session d'administration ne
+rencontre jamais une session de projet. Laissez `AUTH_COOKIE_DOMAIN` vide quand Auth et son
+interface partagent un hôte.
+
+| Déploiement | `AUTH_COOKIE_SECURE` | `AUTH_COOKIE_SAME_SITE` | `CORS_ORIGINS` |
+|---|---|---|---|
+| Local HTTP, même origine | `false` | `lax` | vide |
+| Production HTTPS, même origine ou même site | `true` | `lax` | vide, sauf origines différentes |
+| Production HTTPS, interface et API sur des sites différents | `true` | `none` | origine(s) exacte(s) de l'interface |
+
+Plusieurs origines : séparées par des virgules, sans `/` final, jamais de joker. `SameSite=none`
+est refusé sans `AUTH_COOKIE_SECURE=true`. Derrière un proxy TLS, `SERVER_PROTOCOL` peut rester
+`http` mais `AUTH_COOKIE_SECURE` doit valoir `true`.
+
+### Protection contre les tentatives répétées
+
+- `MAX_LOGIN_ATTEMPTS` (5) échecs consécutifs verrouillent le compte pendant
+  `ACCOUNT_LOCK_DURATION_MINUTES` (15). Une connexion réussie ou une réinitialisation remet le
+  compteur à zéro.
+- `PLATFORM_SECRET_MAX_ATTEMPTS` (10) et `PLATFORM_SECRET_LOCK_DURATION_MINUTES` (15) font de même
+  pour les secrets envoyés à `POST /platforms/renewPlatformToken`, par client ID et adresse IP
+  (cinq fois plus par IP).
+
+### Serveurs de connexion SAML
+
+SAML utilise `@node-saml/passport-saml` 5. Chaque serveur de connexion SAML demande : l'émetteur
+Auth (SP entity ID), l'URL de connexion de l'IdP, l'URL de retour, le certificat de l'IdP et son
+entity ID (`Server Entity ID`, l'`Issuer` de ses réponses).
+
+- `wantAuthnResponseSigned` (`true` par défaut) : l'IdP signe toute la réponse. Microsoft Entra ID
+  et ADFS ne signent que l'assertion par défaut : activez « Sign SAML response and assertion »
+  côté IdP, ou mettez cette option à `false`.
+- `wantAssertionsSigned` (`true` par défaut) : l'IdP signe l'assertion.
+- `audience` (par défaut l'émetteur) : l'`Audience` attendue dans l'assertion.
+
+Chaque connexion envoie à l'IdP un `RelayState` à usage unique, valable 10 minutes : une réponse
+ne peut pas être rejouée, et une connexion lancée par l'IdP lui-même est refusée. Ces connexions
+en cours sont gardées en mémoire : un redémarrage pendant une connexion oblige à recommencer.
+
+### Contrôle du `.env`
+
+`api/index.js` vérifie `api/.env` avant de charger l'API et s'arrête en nommant chaque variable
+manquante ou fausse (compte hub, `TOKEN_SECRET`, ports, durées, origines CORS, certificats en
+HTTPS).
+
+### Développement
 
 ```bash
-openssl rand -base64 48
+npm run dev                # à la racine : API + interface Vite avec rechargement
 ```
 
-The API build generates missing `TOKEN_SECRET`, `SESSION_SECRET` and
-`REGISTER_KEY` values. Explicit values supplied by a production secret manager
-are preferable.
+L'interface Vite écoute sur le port `8081` et transmet les appels à `http://127.0.0.1:8066` ;
+`VITE_API_TARGET` change cette cible si `REQUESTS_PORT` diffère.
 
-### Generated credentials
+### Commandes
 
-When `authAdmin` is created for the first time, its password is generated by
-the API and written to `api/.auth-admin-initial-password`. This file is readable
-only by its owner (`0600`), is ignored by Git and is deleted automatically after
-the administrator password is changed. Retrieve and store this password through
-a secure channel before the first connection.
-
-User passwords and platform/application client credentials are generated by
-the API. Do not send `password`, `clientId` or `clientSecret` in creation
-payloads. The clear-text password or client secret is returned only by the
-successful creation response, with `Cache-Control: no-store`, and is displayed
-once by the administration UI. Store or transmit it immediately through a
-secure channel; list and detail endpoints never return it.
-
-Application and platform client secrets can be rotated with
-`POST /applications/{applicationId}/rotateSecret` and
-`POST /platforms/{platformId}/rotateSecret`. Rotation invalidates the previous
-secret immediately and returns the new secret only once.
-
-Client secrets are stored as bcrypt hashes. Existing clear-text client secrets
-remain compatible and are migrated to a hash after their next successful
-authentication. An administrator can generate a new temporary user password
-with `POST /users/{userId}/resetPassword`; the old password is invalidated and
-the user is marked as requiring a password change.
-
-To rotate the `authAdmin` password, run `npm run update:auth-admin-password`
-from the `api` directory. Confirm the operation when prompted; the generated
-password is displayed once after the graph confirms the update. Save it
-securely before closing the terminal.
-
-### Cookie deployment scenarios
-
-Keep `AUTH_COOKIE_NAME=auth_token` (or another Auth-specific name) so the Auth
-administrator session cannot collide with a project session. Leave
-`AUTH_COOKIE_DOMAIN` empty when Auth and its UI share a host. A parent domain
-must only be configured when the cookie genuinely has to cross subdomains.
-
-| Deployment | `AUTH_COOKIE_SECURE` | `AUTH_COOKIE_SAME_SITE` | `CORS_ORIGINS` |
-|---|---:|---|---|
-| Local HTTP, same origin | `false` | `lax` | Empty |
-| Production HTTPS, same origin/site | `true` | `lax` | Empty, unless origins differ |
-| Production HTTPS, Vue/API on different sites | `true` | `none` | Exact Vue origin(s) |
-
-When several clients call the API, separate exact origins with commas, for
-example `https://app.example.com,https://admin.example.com`. Do not use a
-wildcard with credentialed cookies. `SameSite=none` is rejected unless
-`AUTH_COOKIE_SECURE=true`.
-
-Use `SERVER_PROTOCOL=http` locally. In production, use `https` when Node serves
-TLS directly and set `SSL_CERT_PATH` and `SSL_KEY_PATH`. If TLS terminates at a
-reverse proxy, `SERVER_PROTOCOL` may remain `http`, but set
-`AUTH_COOKIE_SECURE=true`. Keep `NODE_TLS_REJECT_UNAUTHORIZED=1`; value `0` is
-only acceptable for local self-signed certificates.
-
-### Login protection
-
-- `MAX_LOGIN_ATTEMPTS`: positive integer, default `5`.
-- `ACCOUNT_LOCK_DURATION_MINUTES`: positive integer, default `15`.
-
-After the configured number of consecutive failures, the account is locked for
-the configured duration. A successful login or password reset clears the
-counter.
-
-`PLATFORM_SECRET_MAX_ATTEMPTS` (default `10`) and `PLATFORM_SECRET_LOCK_DURATION_MINUTES`
-(default `15`) do the same for the platform client secrets sent to
-`POST /platforms/renewPlatformToken`, per client id and IP (five times more per IP).
-
-### .env check at startup
-
-`api/index.js` checks `api/.env` before loading the API and stops with a message
-naming each missing or wrong variable (hub account, `TOKEN_SECRET`, ports,
-durations, CORS origins, certificates in https). `ENV_CHECK=warn` starts anyway
-(emergency only).
-
-`npm run setup:env` in `api/` completes `api/.env` from `api/.env.example`
-(hub account, port, protocol, admin cookie) and generates `TOKEN_SECRET` when it
-is empty. `npm run check:env` runs the startup check without starting Auth.
-
-### SAML login servers
-
-SAML uses `@node-saml/passport-saml` 5. Each SAML login server needs the Auth
-issuer (SP entity ID), the IdP login URL, the callback URL, the IdP certificate
-and the IdP entity ID (`Server Entity ID`, the `Issuer` of its responses).
-
-The checks are strict by default:
-
-- `wantAuthnResponseSigned` (default `true`): the IdP signs the whole response.
-  Microsoft Entra ID (Azure AD) and ADFS sign only the assertion by default:
-  either enable "Sign SAML response and assertion" on the IdP, or set this
-  option to `false` on the login server.
-- `wantAssertionsSigned` (default `true`): the IdP signs the assertion.
-- `audience` (default: the issuer): the `Audience` the assertion must carry.
-
-Each login sends the IdP a one-time `RelayState` that Auth creates. The IdP
-posts its response from another site, without the `SameSite=lax` session
-cookie: Auth finds the login server, the platform and the portal URL again from
-this `RelayState`. A login is valid for 10 minutes and once, so a response cannot
-be replayed, and a login started by the IdP itself is refused. The pending logins
-are kept in memory: a restart during a login asks the user to start again.
-
-Start the application from the repository root:
-
-```bash
-npm run start
-```
-
-This builds the API and Vue 3 client, then serves both from the API origin.
-
-For development with Vite hot reload, start the API and Vue 3 client together:
-
-```bash
-npm run dev
-```
-
-The Vite client runs on port `8081` and proxies API requests to
-`http://127.0.0.1:8066` by default. Override the target with
-`VITE_API_TARGET` when `REQUESTS_PORT` uses another address or port.
+| Commande | Où | Rôle |
+|---|---|---|
+| `npm run install` / `build` / `start` / `dev` | racine | installer, compiler, démarrer, développer (API + interface) |
+| `npm run setup:env` / `check:env` | `api/` | créer ou vérifier `api/.env` |
+| `npm run update:auth-admin-password` | `api/` | nouveau mot de passe `authAdmin`, affiché une fois |
+| `npm run update:application-credentials` | `api/` | changer à la main le client ID ou le client secret d'une application (secret saisi masqué) |
+| `npm run repair:token-list` | `api/` | détacher une liste de jetons qui fait planter le hub |
+| `npm test` | `api/` | tests |
