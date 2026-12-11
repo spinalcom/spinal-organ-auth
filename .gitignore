@@ -117,4 +117,6 @@ reports
 
 # .env backups written by npm run setup:env (they hold secrets)
 .env.bak-*
-.github
+# local tool files (.github/modernize...); the CI workflows are versioned
+.github/*
+!.github/workflows/
