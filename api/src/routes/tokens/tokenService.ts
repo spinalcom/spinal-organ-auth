@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { readStoredJson, toStoredJson } from "../../utilities/storedJson";
 import { TOKEN_TYPE, AUTH_SERVICE_TOKEN_RELATION_NAME, TOKEN_LIST, AUTH_SERVICE_RELATION_TYPE_PTR_LST, USER_TOKEN_CATEGORY_TYPE, APPLICATION_TOKEN_CATEGORY_TYPE, AUTH_SERVICE_TOKEN_CATEGORY_RELATION_NAME, APPLICATION_TYPE, CONNECTION_METHODS, CODE_TOKEN_CATEGORY_TYPE } from "../../constant";
 import { SpinalContext, SpinalNode } from "spinal-env-viewer-graph-service";
 import { OperationError } from "../../utilities/operation-error";
@@ -89,14 +90,15 @@ export class TokensService {
 			createdToken: decodedToken.iat,
 			expieredToken: decodedToken.exp,
 			actor,
-			platformList: platformList || [],
+			platformList: toStoredJson(platformList || []),
 			...(actor === "application" && { applicationId: node.getId().get() }),
 			...(actor === "user" && { userId: node.getId().get() }),
 			...(actor === "code" && { userId: node.getId().get(), applicationId: node.getId().get() }),
-			...(scope && { scope: scope }),
+			...(scope && { scope: toStoredJson(scope) }),
 		});
 
-		await node.addChild(tokenNode, AUTH_SERVICE_TOKEN_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST);
+		// The token is attached to its category only: nothing reads tokens from the
+		// user or application node, and each extra link is one more write to the hub.
 		return this.addTokenToContext(tokenNode, actor);
 	}
 
@@ -112,12 +114,14 @@ export class TokensService {
 			createdToken: decodedToken.iat,
 			expieredToken: decodedToken.exp,
 			userId: tokenData.userId,
-			platformList: platformList.map((platform) => ({
-				platformId: platform.id,
-				platformName: platform.name,
-				idPlatformOfAdmin: platform.idPlatformOfAdmin,
-				userProfile: platform.profile || tokenData.profile,
-			})),
+			platformList: toStoredJson(
+				platformList.map((platform) => ({
+					platformId: platform.id,
+					platformName: platform.name,
+					idPlatformOfAdmin: platform.idPlatformOfAdmin,
+					userProfile: platform.profile || tokenData.profile,
+				})),
+			),
 		});
 
 		return this.addTokenToContext(tokenNode, "user");
@@ -137,10 +141,10 @@ export class TokensService {
 			expieredToken: token.accessTokenExpiresAt.getTime(),
 			...(actor === "application" && { applicationId: user.id }),
 			...(actor === "user" && { userId: user.id }),
-			...(token.scope && { scope: token.scope }),
-			platformList: (await this._getPlatformList(actor, client, user)) || [],
-			client,
-			user,
+			...(token.scope && { scope: toStoredJson(token.scope) }),
+			platformList: toStoredJson((await this._getPlatformList(actor, client, user)) || []),
+			client: toStoredJson(client),
+			user: toStoredJson(user),
 		});
 
 		const context = await this.getTokenListContext();
@@ -285,7 +289,7 @@ export class TokensService {
 
 			if (!token || !token.info?.platformList) return;
 
-			const platforms = token.info.platformList.get();
+			const platforms = readStoredJson<any[]>(token.info.platformList, []);
 			let platform = platforms.find((el: any) => el.platformId === platformId);
 			if (!platform) {
 				if (!userId) return;
@@ -314,7 +318,7 @@ export class TokensService {
 			const tokenNode = await this.getTokenNode(token);
 			if (!tokenNode || !tokenNode.info?.platformList) return;
 
-			const platforms = tokenNode.info.platformList.get();
+			const platforms = readStoredJson<any[]>(tokenNode.info.platformList, []);
 
 			const platform = platforms.find((el: any) => el.platformId === platformId);
 			if (!platform) return;
@@ -337,7 +341,7 @@ export class TokensService {
 			const tokenNode = await this.getTokenNode(token);
 			if (!tokenNode || !tokenNode.info?.platformList) return;
 
-			const platforms = tokenNode.info.platformList.get();
+			const platforms = readStoredJson<any[]>(tokenNode.info.platformList, []);
 			const platform = platforms.find((el: any) => el.platformId === platformId);
 			if (!platform) return;
 
@@ -383,15 +387,18 @@ export class TokensService {
 
 	/////////////////////////////// PURGE //////////////////////////////////////
 
-	public async purgeInvalidToken() {
+	public async purgeInvalidToken(): Promise<number> {
 		const tokens = await this.getAllTokensNode();
-
 		const now = Math.floor(Date.now() / 1000);
-		const promises = tokens.map(async (token) => {
-			if (now >= token.info.expieredToken.get()) return this.removeToken(token);
-		});
+		const invalid = tokens.filter((token) => now >= token.info.expieredToken.get());
+		return this._removeTokensOneByOne(invalid);
+	}
 
-		return Promise.all(promises);
+	/** one removal at a time: the tokens share the list of their category */
+	private async _removeTokensOneByOne(tokens: SpinalNode[]): Promise<number> {
+		let removed = 0;
+		for (const token of tokens) if (await this.removeToken(token)) removed++;
+		return removed;
 	}
 
 	public getAllTokensNode(): Promise<SpinalNode[]> {

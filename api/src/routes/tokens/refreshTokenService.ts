@@ -1,3 +1,4 @@
+import { toStoredJson } from "../../utilities/storedJson";
 import { SPINAL_RELATION_PTR_LST_TYPE, SpinalContext, SpinalNode } from "spinal-model-graph";
 import SpinalMiddleware from "../../spinalMiddleware";
 import { REFRESH_TOKEN_CONTEXT_NAME, REFRESH_TOKEN_CONTEXT_TO_NODE_RELATION_NAME, REFRESH_TOKEN_CONTEXT_TYPE, REFRESH_TOKEN_TYPE } from "../../constant";
@@ -32,9 +33,9 @@ export class RefreshTokenService {
 		node.info.add_attr({
 			refreshToken: token.refreshToken,
 			refreshTokenExpiresAt: token.refreshTokenExpiresAt.getTime(),
-			scope: token.scope || [],
-			client,
-			user,
+			scope: toStoredJson(token.scope || []),
+			client: toStoredJson(client),
+			user: toStoredJson(user),
 		});
 
 		return this.context.addChildInContext(node, REFRESH_TOKEN_CONTEXT_TO_NODE_RELATION_NAME, SPINAL_RELATION_PTR_LST_TYPE, this.context);
