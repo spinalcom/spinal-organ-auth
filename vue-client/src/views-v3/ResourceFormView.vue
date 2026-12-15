@@ -59,7 +59,7 @@ function validateField(field) {
     const normalized = value.trim();
     if (field.minLength && normalized.length < field.minLength) return t("{field} must be at least {count} characters long.", { field: t(field.label), count: field.minLength });
     if (field.maxLength && normalized.length > field.maxLength) return t("{field} cannot exceed {count} characters.", { field: t(field.label), count: field.maxLength });
-    if (field.key === "userName" && normalized === "authAdmin") return t("This username is reserved.");
+    if (field.key === "userName" && normalized.toLowerCase() === "authadmin") return t("This username is reserved.");
     if (field.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) return t("Enter a valid email address.");
     if (field.type === "tel" && !/^[0-9+().\s-]{6,32}$/.test(normalized)) return t("Enter a valid phone number between 6 and 32 characters.");
     if (field.type === "url") {

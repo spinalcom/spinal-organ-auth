@@ -23,6 +23,8 @@ describe("user creation and update payload validation", () => {
     for (const [name, patch, error] of [
         ["empty username", { userName: "  " }, "INVALID_USERNAME"],
         ["reserved username", { userName: "authAdmin" }, "RESERVED_USERNAME"],
+        ["reserved username in another case", { userName: "AuthAdmin" }, "RESERVED_USERNAME"],
+        ["reserved username in capitals", { userName: " AUTHADMIN " }, "RESERVED_USERNAME"],
         ["invalid email", { email: "not-an-email" }, "INVALID_EMAIL"],
         ["invalid telephone", { telephone: "call-me" }, "INVALID_TELEPHONE"],
         ["invalid role", { userType: "authAdmin" }, "INVALID_USER_TYPE"],
@@ -44,6 +46,7 @@ describe("user creation and update payload validation", () => {
 
     it("requires an update to contain at least one supported field", () => {
         assert.throws(() => validateUserUpdatePayload({}), /EMPTY_USER_UPDATE/);
+        assert.throws(() => validateUserUpdatePayload({ userName: "authadmin" }), /RESERVED_USERNAME/);
         assert.throws(() => validateUserUpdatePayload({ password: "Ignored#Password1" }), /UNKNOWN_USER_FIELD:password/);
     });
 

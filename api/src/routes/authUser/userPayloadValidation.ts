@@ -1,5 +1,6 @@
 import { HttpStatusCode } from "../../utilities/http-status-code";
 import { OperationError } from "../../utilities/operation-error";
+import { AUTH_ADMIN_NAME } from "../../constant";
 import { IPlatformList, IUserCreationParams, IUserType, IUserUpdateParams } from "./user.model";
 
 const USERNAME_MAX_LENGTH = 128;
@@ -19,7 +20,8 @@ function normalizeUserName(value: unknown): string {
 	if (typeof value !== "string") invalid("INVALID_USERNAME");
 	const normalized = value.trim();
 	if (!normalized || normalized.length > USERNAME_MAX_LENGTH || CONTROL_CHARACTERS.test(normalized)) invalid("INVALID_USERNAME");
-	if (normalized === "authAdmin") invalid("RESERVED_USERNAME");
+	// authAdmin is reserved whatever its case ("AuthAdmin", "AUTHADMIN"…): no account may look like it
+	if (normalized.toLowerCase() === AUTH_ADMIN_NAME.toLowerCase()) invalid("RESERVED_USERNAME");
 	return normalized;
 }
 
