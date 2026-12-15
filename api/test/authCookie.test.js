@@ -74,4 +74,37 @@ describe("authentication cookie", () => {
         assert.equal(calls[1][1], AUTH_COOKIE_NAME);
         assert.equal(getAuthCookie(`theme=dark; ${AUTH_COOKIE_NAME}=header.payload.signature`), "header.payload.signature");
     });
+
+    it("after a change of AUTH_COOKIE_DOMAIN, reads the newest cookie and removes the one without domain", () => {
+        process.env.AUTH_COOKIE_SECURE = "false";
+        process.env.AUTH_COOKIE_DOMAIN = "spinalcom.com";
+        const calls = [];
+        const response = {
+            cookie: (...args) => calls.push(["set", ...args]),
+            clearCookie: (...args) => calls.push(["clear", ...args]),
+        };
+
+        // the former cookie (without domain, older) is sent first
+        assert.equal(getAuthCookie(`${AUTH_COOKIE_NAME}=former; theme=dark; ${AUTH_COOKIE_NAME}=current`), "current");
+        assert.equal(getAuthCookie(`other_${AUTH_COOKIE_NAME}=x`), undefined);
+
+        setAuthCookie(response, "token");
+        assert.deepEqual(calls.map(([kind, , value, options]) => [kind, kind === "set" ? value : undefined, (options || value).domain]), [
+            ["clear", undefined, undefined],
+            ["set", "token", "spinalcom.com"],
+        ]);
+
+        calls.length = 0;
+        clearAuthCookie(response);
+        assert.deepEqual(calls.map(([kind, , options]) => [kind, options.domain]), [
+            ["clear", "spinalcom.com"],
+            ["clear", undefined],
+        ]);
+
+        // without a domain, only the cookie of the host exists
+        delete process.env.AUTH_COOKIE_DOMAIN;
+        calls.length = 0;
+        setAuthCookie(response, "token");
+        assert.deepEqual(calls.map(([kind]) => kind), ["set"]);
+    });
 });

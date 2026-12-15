@@ -41,19 +41,39 @@ export function getAuthCookieOptions(expirationInSeconds?: number): express.Cook
 	};
 }
 
+/** with AUTH_COOKIE_DOMAIN, the cookie left without domain by a former setting is removed */
+function clearHostOnlyAuthCookie(response: express.Response, cookieName: string): void {
+	const { maxAge, domain, ...options } = getAuthCookieOptions();
+	if (domain) response.clearCookie(cookieName, options);
+}
+
 export function setAuthCookie(response: express.Response, token: string, expirationInSeconds?: number, cookieName = AUTH_COOKIE_NAME): void {
 	if (!COOKIE_NAME_PATTERN.test(cookieName)) throw new Error("INVALID_AUTH_COOKIE_NAME");
+	clearHostOnlyAuthCookie(response, cookieName);
 	response.cookie(cookieName, token, getAuthCookieOptions(expirationInSeconds));
 }
 
 export function clearAuthCookie(response: express.Response, cookieName = AUTH_COOKIE_NAME): void {
 	const { maxAge, ...options } = getAuthCookieOptions();
 	response.clearCookie(cookieName, options);
+	clearHostOnlyAuthCookie(response, cookieName);
 }
 
+/**
+ * The newest value of the cookie. After a change of AUTH_COOKIE_DOMAIN the browser keeps both
+ * cookies and sends the former one (without domain) first: it must not hide the current one.
+ */
 export function getAuthCookie(cookieHeader?: string, cookieName = AUTH_COOKIE_NAME): string | undefined {
 	if (!cookieHeader) return undefined;
-	const cookie = cookieHeader.split(";").find((entry) => entry.trim().startsWith(`${cookieName}=`));
-	if (!cookie) return undefined;
-	return decodeURIComponent(cookie.slice(cookie.indexOf("=") + 1).trim());
+	let value: string | undefined;
+	for (const entry of cookieHeader.split(";")) {
+		const index = entry.indexOf("=");
+		if (index === -1 || entry.slice(0, index).trim() !== cookieName) continue;
+		try {
+			value = decodeURIComponent(entry.slice(index + 1).trim());
+		} catch (_error) {
+			// a malformed value is ignored
+		}
+	}
+	return value;
 }
