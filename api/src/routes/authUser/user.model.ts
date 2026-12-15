@@ -108,4 +108,9 @@ export interface IUserLoginParams {
 	userName: string;
 	password: string;
 }
+
+export interface IAuthAdminLoginParams extends IUserLoginParams {
+	/** required when the account still has its temporary password: it is replaced before the session opens */
+	newPassword?: string;
+}
 export interface IUserLogs extends ILog {}

@@ -57,16 +57,26 @@ export const resources = {
     columns: [
       { key: "userName", label: "Username" },
       { key: "email", label: "Email" },
-      { key: "userType", label: "Type" },
+      { key: "userType", label: "Type", format: "userType" },
       { key: "platformList", label: "Platforms", format: "count" }
     ],
     fields: [
       { key: "userName", label: "Username", required: true, minLength: 3, maxLength: 128 },
       { key: "email", label: "Email", type: "email", maxLength: 254 },
       { key: "telephone", label: "Phone", type: "tel" },
-      { key: "userType", label: "User type", type: "select", options: ["Simple User", "Admin"] },
+      // the API calls an administrator "Super User"
+      { key: "userType", label: "User type", type: "select", options: [{ value: "Simple User", label: "Simple User" }, { value: "Super User", label: "Admin" }] },
       { key: "info", label: "Information", type: "textarea", maxLength: 2000, wide: true },
-      { key: "platformList", label: "Profiles by platform", type: "profileAssignments", profileType: "user", wide: true }
+      {
+        key: "platformList",
+        label: "Profiles by platform",
+        type: "profileAssignments",
+        profileType: "user",
+        wide: true,
+        // an administrator manages Auth only, like authAdmin: no platform, so no profile
+        hiddenWhen: { key: "userType", value: "Super User" },
+        hiddenHelp: "An administrator manages this authentication interface, like authAdmin, and has no access to the platforms: no profile to choose. At first sign-in, the temporary password must be replaced."
+      }
     ]
   },
   applications: {

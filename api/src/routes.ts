@@ -306,6 +306,16 @@ const models: TsoaRoute.Models = {
         "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "IAuthAdminLoginParams": {
+        "dataType": "refObject",
+        "properties": {
+            "userName": {"dataType":"string","required":true},
+            "password": {"dataType":"string","required":true},
+            "newPassword": {"dataType":"string"},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "IUserLogs": {
         "dataType": "refObject",
         "properties": {
@@ -1252,7 +1262,7 @@ export function RegisterRoutes(app: express.Router) {
 
             function UsersController_loginAuthAdmin(request: any, response: any, next: any) {
             const args = {
-                    requestBody: {"in":"body","name":"requestBody","required":true,"ref":"IUserLoginParams"},
+                    requestBody: {"in":"body","name":"requestBody","required":true,"ref":"IAuthAdminLoginParams"},
                     request: {"in":"request","name":"request","required":true,"dataType":"object"},
             };
 

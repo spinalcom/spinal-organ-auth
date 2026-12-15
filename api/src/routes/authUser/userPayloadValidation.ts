@@ -47,6 +47,7 @@ function normalizeOptionalInfo(value: unknown): string | undefined {
 
 function normalizeUserType(value: unknown, fallback?: IUserType): IUserType | undefined {
 	if (value === undefined) return fallback;
+	if (value === "Admin") return IUserType["Super User"]; // label shown by the client
 	if (typeof value !== "string" || !USER_TYPES.has(value as IUserType)) invalid("INVALID_USER_TYPE");
 	return value as IUserType;
 }

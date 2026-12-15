@@ -60,6 +60,7 @@ function getSelectionLabel(item) {
   return item.name || item.userName || item.event || item.code || getSelectionId(item);
 }
 function formatValue(value, format) {
+  if (format === "userType") return t(value === "Super User" ? "Admin" : value || "—");
   if (format === "count") return Array.isArray(value) ? value.length : Number(value || 0);
   if (format === "date") {
     if (!value) return t("Never");

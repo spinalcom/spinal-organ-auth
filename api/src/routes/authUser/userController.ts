@@ -24,7 +24,7 @@
 
 import { Body, Controller, Delete, Get, Path, Post, Put, Request, Route, Security, SuccessResponse, Tags } from "tsoa";
 import * as express from "express";
-import { IUser, IUserCreationParams, IUserCreationResult, IUserPasswordResetResult, IUserUpdateParams, IUserLoginParams, IAuthAdminUpdateParams, IUserLogs, IUpdateUserPassword } from "./user.model";
+import { IUser, IUserCreationParams, IUserCreationResult, IUserPasswordResetResult, IUserUpdateParams, IUserLoginParams, IAuthAdminLoginParams, IAuthAdminUpdateParams, IUserLogs, IUpdateUserPassword } from "./user.model";
 import { UserService } from "./userService";
 import { IUserSession, IUserToken } from "../tokens/token.model";
 import { TokensService } from "../tokens/tokenService";
@@ -211,7 +211,7 @@ export class UsersController extends Controller {
 
 	@Security("all")
 	@Post("/loginAuthAdmin")
-	public async loginAuthAdmin(@Body() requestBody: IUserLoginParams, @Request() request: express.Request): Promise<IUserSession | { error: string }> {
+	public async loginAuthAdmin(@Body() requestBody: IAuthAdminLoginParams, @Request() request: express.Request): Promise<IUserSession | { error: string }> {
 		try {
 			const userToken = await UserService.getInstance().loginAuthAdmin(requestBody);
 			setAuthCookie(request.res as any, userToken.token, userToken.expieredToken);

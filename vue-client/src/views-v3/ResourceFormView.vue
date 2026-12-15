@@ -23,11 +23,23 @@ const resource = computed(() => resources[props.resourceKey]);
 const editing = computed(() => route.meta.mode === "edit");
 const itemId = computed(() => route.query.id);
 const requiresProfiles = computed(() => ["users", "applications"].includes(props.resourceKey));
+const isHiddenByForm = (field) => Boolean(field.hiddenWhen) && form[field.hiddenWhen.key] === field.hiddenWhen.value;
+const hiddenHelps = computed(() => resource.value.fields.filter((field) => field.hiddenHelp && isHiddenByForm(field)).map((field) => field.hiddenHelp));
+const optionValue = (option) => (option && typeof option === "object" ? option.value : option);
+const optionLabel = (option) => (option && typeof option === "object" ? option.label : option);
 const visibleFields = computed(() => resource.value.fields.filter((field) =>
+  !isHiddenByForm(field) &&
   !(editing.value && field.createOnly) &&
   (!field.authenticationMethods || field.authenticationMethods.includes(form.authentication_method))
 ));
 
+// a field shown again (an administrator who becomes a simple user) starts empty: the profiles
+// given automatically to the administrator are not choices to keep
+watch(() => resource.value.fields.filter((field) => field.hiddenWhen).map((field) => isHiddenByForm(field)), (hidden, wasHidden) => {
+  resource.value.fields.filter((field) => field.hiddenWhen).forEach((field, index) => {
+    if (wasHidden?.[index] && !hidden[index]) form[field.key] = field.type === "profileAssignments" || field.multiple ? [] : "";
+  });
+});
 watch(() => form.platformList?.length, (count) => {
   if (count) assignmentError.value = "";
 });
@@ -159,7 +171,7 @@ async function submit() {
     return;
   }
   if (!validateForm()) return;
-  if (requiresProfiles.value && !form.platformList?.length) {
+  if (requiresProfiles.value && visibleFields.value.some((field) => field.key === "platformList") && !form.platformList?.length) {
     assignmentError.value = t("Assign at least one profile to a platform.");
     return;
   }
@@ -189,7 +201,7 @@ async function submit() {
 }
 
 onMounted(async () => {
-  resource.value.fields.forEach((field) => { form[field.key] = field.type === "profileAssignments" || field.multiple ? [] : field.type === "select" ? field.defaultValue ?? field.options?.[0] ?? "" : ""; });
+  resource.value.fields.forEach((field) => { form[field.key] = field.type === "profileAssignments" || field.multiple ? [] : field.type === "select" ? field.defaultValue ?? optionValue(field.options?.[0]) ?? "" : ""; });
   if (props.resourceKey === "platforms") {
     loading.value = true;
     try {
@@ -241,12 +253,13 @@ onMounted(async () => {
           <label v-else class="form-field" :class="{ wide: field.wide }">
             <span>{{ t(field.label) }} <em v-if="field.required">*</em></span>
             <textarea v-if="field.type === 'textarea'" v-model="form[field.key]" rows="5" :required="field.required" :maxlength="field.maxLength" :aria-invalid="Boolean(validationErrors[field.key])" @input="clearFieldError(field.key)"></textarea>
-            <select v-else-if="field.type === 'select'" v-model="form[field.key]" :required="field.required" :aria-invalid="Boolean(validationErrors[field.key])" @change="clearFieldError(field.key)"><option v-if="field.defaultValue === ''" value="" disabled>{{ t("Select…") }}</option><option v-for="option in field.options" :key="option" :value="option">{{ t(option) }}</option></select>
+            <select v-else-if="field.type === 'select'" v-model="form[field.key]" :required="field.required" :aria-invalid="Boolean(validationErrors[field.key])" @change="clearFieldError(field.key)"><option v-if="field.defaultValue === ''" value="" disabled>{{ t("Select…") }}</option><option v-for="option in field.options" :key="optionValue(option)" :value="optionValue(option)">{{ t(optionLabel(option)) }}</option></select>
             <input v-else v-model="form[field.key]" :type="field.type || 'text'" :placeholder="field.placeholder ? t(field.placeholder) : undefined" :required="field.required" :minlength="field.minLength" :maxlength="field.maxLength" :aria-invalid="Boolean(validationErrors[field.key])" :readonly="editing && field.readonlyOnEdit" @input="clearFieldError(field.key)" />
             <small v-if="validationErrors[field.key]" class="field-error" role="alert">{{ validationErrors[field.key] }}</small>
             <small v-if="field.help" class="field-help">{{ t(field.help) }}</small>
           </label>
         </template>
+        <p v-for="help in hiddenHelps" :key="help" class="form-note wide"><AppIcon name="info" :size="18" /><span>{{ t(help) }}</span></p>
       </div>
       <div v-if="!loadError" class="form-note"><AppIcon name="check" :size="18" /><span>{{ t("Fields marked with an asterisk are required. Generated secrets are shown only once.") }}</span></div>
       <div class="form-actions"><button type="button" class="button secondary" @click="router.back()">{{ t("Cancel") }}</button><button class="button primary" :disabled="saving || loading || Boolean(loadError)">{{ saving ? t("Saving…") : editing ? t("Save changes") : t("Create {resource}", { resource: t(resource.singular) }) }}</button></div>

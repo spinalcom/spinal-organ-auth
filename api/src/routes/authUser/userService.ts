@@ -26,7 +26,7 @@ import { USER_LIST, AUTH_SERVICE_USER_RELATION_NAME, USER_TYPE, AUTH_SERVICE_REL
 import { SpinalContext, SpinalNode } from "spinal-env-viewer-graph-service";
 import { OperationError } from "../../utilities/operation-error";
 import { HttpStatusCode } from "../../utilities/http-status-code";
-import { IUser, IUserCreationParams, IUserCreationResult, IUserPasswordResetResult, IUserUpdateParams, IAuthAdminUpdateParams, IUserLoginParams, IUserType, IUserLogs, IUpdateUserPassword } from "./user.model";
+import { IUser, IUserCreationParams, IUserCreationResult, IUserPasswordResetResult, IUserUpdateParams, IAuthAdminUpdateParams, IUserLoginParams, IAuthAdminLoginParams, IUserType, IUserLogs, IUpdateUserPassword } from "./user.model";
 import { IUserToken } from "../tokens/token.model";
 import SpinalMiddleware from "../../spinalMiddleware";
 import { LogsService } from "../logs/logService";
@@ -103,6 +103,8 @@ export class UserService {
 		}
 
 		const profiles: SpinalNode[] = [];
+		// an administrator manages Auth only: no platform, so no profile
+		if (this._isAdminType(userCreationParams.userType)) userCreationParams.platformList = [];
 		for (const platform of userCreationParams.platformList || []) {
 			const pro = await this.getProfile(platform.platformId, platform.userProfile.userProfileId);
 			if (!pro) throw new OperationError("INVALID_PLATFORM_PROFILE", HttpStatusCode.BAD_REQUEST);
@@ -172,7 +174,7 @@ export class UserService {
 		return this._getUserTokenResponse(tokenNode, user, platformList);
 	}
 
-	public async loginAuthAdmin(userLoginParams: IUserLoginParams): Promise<IUserToken> {
+	public async loginAuthAdmin(userLoginParams: IAuthAdminLoginParams): Promise<IUserToken> {
 		const user = await this.getUserByCredentials(userLoginParams.userName, userLoginParams.password, true, true, true);
 
 		if (!user) {
@@ -180,8 +182,15 @@ export class UserService {
 			throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
 		}
 
+		// an administrator created or reset with a temporary password chooses a new one before any session
+		if (user.info.userName?.get() !== AUTH_ADMIN_NAME && Boolean(user.info?.mustChangePassword?.get?.())) {
+			if (!userLoginParams.newPassword) throw new OperationError("PASSWORD_CHANGE_REQUIRED", HttpStatusCode.FORBIDDEN);
+			await this._setAdminPassword(user, userLoginParams.newPassword, userLoginParams.password);
+		}
+
 		const scopes = [SCOPES.authAdmin];
-		const tokenData = { userId: user.getId().get(), ...(user.info?.get() || {}), isAuthAdmin: true };
+		const { password, failedLoginAttempts, lockedUntil, ...userInfo } = user.info?.get() || {};
+		const tokenData = { userId: user.getId().get(), ...userInfo, isAuthAdmin: true };
 		const tokenNode = await TokensService.getInstance().createToken(user, tokenData, [], "user", scopes);
 		await LogsService.getInstance().createLog(user, ADMIN_LOG_CATEGORY_NAME, EVENTS_NAMES.CONNECTION, EVENTS_REQUEST_NAMES.CONNECTION_VALID, " Connection Valid");
 
@@ -281,7 +290,10 @@ export class UserService {
 		}
 
 		const oldUserProfileList = await user.getChildren(AUTH_SERVICE_USER_PROFILE_RELATION_NAME);
-		if (requestBody.platformList !== undefined) {
+		if (this._isAdmin(user)) {
+			// an administrator manages Auth only: the profiles of the platforms no longer apply
+			for (const profile of oldUserProfileList) await user.removeChild(profile, AUTH_SERVICE_USER_PROFILE_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST);
+		} else if (requestBody.platformList !== undefined) {
 			const graph = await SpinalMiddleware.getInstance().getGraph();
 			await updateProfileRelations(graph, user, oldUserProfileList, requestBody.platformList, AUTH_SERVICE_USER_PROFILE_RELATION_NAME, (platform) => platform.userProfile.userProfileAdminId || "");
 		}
@@ -390,9 +402,9 @@ export class UserService {
 		if (!requestBody.newPassword) throw new OperationError("NEW_PASSWORD_REQUIRED", HttpStatusCode.BAD_REQUEST);
 		this._assertPasswordCoherence(requestBody.newPassword, requestBody.userName);
 
-		const [user] = await this.getUserNodes(requestBody.userName);
+		const user = await this._findUserByUserName(requestBody.userName, true);
 		if (!user) {
-			await LogsService.getInstance().createLog(user, ADMIN_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_NOT_VALID, EVENTS_REQUEST_NAMES.EDIT_NOT_VALID);
+			await LogsService.getInstance().createLog(user as any, ADMIN_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_NOT_VALID, EVENTS_REQUEST_NAMES.EDIT_NOT_VALID);
 			throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
 		}
 
@@ -403,14 +415,17 @@ export class UserService {
 			throw new OperationError("ERROR_PASSWORD", HttpStatusCode.FORBIDDEN);
 		}
 
-		await applyAuthAdminPassword(user, requestBody.newPassword);
+		if (user.info.userName?.get() === AUTH_ADMIN_NAME) await applyAuthAdminPassword(user, requestBody.newPassword);
+		else await this._setAdminPassword(user, requestBody.newPassword, requestBody.oldPassword);
 		await TokensService.getInstance().revokeUserTokens(user.getId().get());
 
 		const keys: (keyof IAuthAdminUpdateParams)[] = ["email", "telephone", "info"];
 
 		for (const key of keys) {
 			const element = requestBody[key];
-			if (element) user.info[key].set(element);
+			if (!element) continue;
+			if (user.info[key]?.set) user.info[key].set(element);
+			else user.info.add_attr(key, element);
 		}
 
 		await LogsService.getInstance().createLog(user, ADMIN_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, EVENTS_REQUEST_NAMES.EDIT_VALID, { changedFields: ["userName", "password", "email", "telephone", "info"] });
@@ -470,7 +485,16 @@ export class UserService {
 		return updated;
 	}
 
+	private _isAdminType(userType: unknown): boolean {
+		return userType === IUserType["Super User"];
+	}
+
+	private _isAdmin(user: SpinalNode): boolean {
+		return this._isAdminType(user.info?.userType?.get?.());
+	}
+
 	private async _getUserPlatforms(user: SpinalNode): Promise<{ platform: SpinalNode | undefined; profile: SpinalNode }[]> {
+		if (this._isAdmin(user)) return []; // an administrator has access to Auth only
 		const profiles = await this._getUserProfile(user);
 		const promises = profiles.map(async (profile) => ({
 			profile,
@@ -571,10 +595,13 @@ export class UserService {
 	}
 
 	private async _findUserByUserName(userName: string, isAuthAdmin?: boolean): Promise<SpinalNode | undefined> {
-		if ((isAuthAdmin && userName !== AUTH_ADMIN_NAME) || (!isAuthAdmin && userName === AUTH_ADMIN_NAME)) return undefined;
-
 		const users = await this.getUserNodes();
 		const user = users.find((user) => user.info.userName.get() === userName);
+		if (!user) return undefined;
+
+		// authAdmin and the administrator users sign in to Auth only (loginAuthAdmin), never to a platform
+		const isAdministrator = userName === AUTH_ADMIN_NAME || this._isAdmin(user);
+		if (Boolean(isAuthAdmin) !== isAdministrator) return undefined;
 		return user;
 	}
 
@@ -589,6 +616,17 @@ export class UserService {
 			userType: user.info.userType.get(),
 			platformList: platformList || [],
 		};
+	}
+
+	/** new password of an administrator user, after the check of the current one */
+	private async _setAdminPassword(user: SpinalNode, newPassword: string, currentPassword: string): Promise<void> {
+		const userName = user.info.userName.get();
+		this._assertPasswordCoherence(newPassword, userName);
+		if (newPassword === currentPassword) throw new OperationError("PASSWORD_REUSED", HttpStatusCode.BAD_REQUEST);
+		user.info.password.set(await bcrypt.hash(newPassword, 10));
+		if (user.info.mustChangePassword) user.info.mustChangePassword.set(false);
+		else user.info.add_attr("mustChangePassword", false);
+		await LogsService.getInstance().createLog(user, ADMIN_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, "password changed", { changedFields: ["password", "mustChangePassword"] });
 	}
 
 	private _assertPasswordCoherence(password: unknown, userName?: string): void {

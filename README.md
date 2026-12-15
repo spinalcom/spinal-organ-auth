@@ -75,6 +75,9 @@ le même port.
    l'administration du BOS (voir le README de `spinal-organ-api-bos-config`).
 3. **Profils et utilisateurs** : à la création d'un utilisateur ou d'une application, Auth génère
    le mot de passe ou le secret et ne l'affiche qu'une fois.
+4. **Autres administrateurs** : un utilisateur de type *Admin* gère Auth comme `authAdmin` et se
+   connecte à cette interface ; il n'a accès à aucune plateforme, donc aucun profil à choisir.
+   À sa première connexion, il remplace le mot de passe temporaire affiché à sa création.
 
 ## Mise en production
 

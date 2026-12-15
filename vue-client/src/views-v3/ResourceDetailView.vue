@@ -57,6 +57,7 @@ function sanitize(value) {
   return Object.fromEntries(Object.entries(value).map(([key, nestedValue]) => [key, sensitiveKey.test(key) ? "••••••••" : sanitize(nestedValue)]));
 }
 function display(key, value) {
+  if (key === "userType") return t(value === "Super User" ? "Admin" : value || "—");
   if (/(date|time)$/i.test(key) && /^\d{10,13}$/.test(String(value))) {
     const timestamp = Number(value) * (String(value).length === 10 ? 1000 : 1);
     return new Intl.DateTimeFormat(locale.value === "fr" ? "fr-FR" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(timestamp));
