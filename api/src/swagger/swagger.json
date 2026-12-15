@@ -975,6 +975,26 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"IAuthAdminLoginParams": {
+				"properties": {
+					"userName": {
+						"type": "string"
+					},
+					"password": {
+						"type": "string"
+					},
+					"newPassword": {
+						"type": "string",
+						"description": "required when the account still has its temporary password: it is replaced before the session opens"
+					}
+				},
+				"required": [
+					"userName",
+					"password"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"IUserLogs": {
 				"properties": {
 					"id": {
@@ -3414,7 +3434,7 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/IUserLoginParams"
+								"$ref": "#/components/schemas/IAuthAdminLoginParams"
 							}
 						}
 					}
