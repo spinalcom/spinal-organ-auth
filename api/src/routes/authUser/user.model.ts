@@ -49,6 +49,8 @@ export interface IUser {
 	telephone?: string;
 	info?: string; // champs libre optionnel
 	mustChangePassword?: boolean;
+	/** a blocked user can no longer sign in anywhere, until unblocked */
+	blocked?: boolean;
 	userType: IUserType;
 	grant_types?: string[];
 	platformList?: IPlatformList[];

@@ -58,6 +58,7 @@ export const resources = {
       { key: "userName", label: "Username" },
       { key: "email", label: "Email" },
       { key: "userType", label: "Type", format: "userType" },
+      { key: "blocked", label: "Status", format: "blocked" },
       { key: "platformList", label: "Platforms", format: "count" }
     ],
     fields: [

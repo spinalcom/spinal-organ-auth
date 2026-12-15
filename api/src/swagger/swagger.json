@@ -644,6 +644,10 @@
 					"mustChangePassword": {
 						"type": "boolean"
 					},
+					"blocked": {
+						"type": "boolean",
+						"description": "a blocked user can no longer sign in anywhere, until unblocked"
+					},
 					"userType": {
 						"$ref": "#/components/schemas/IUserType"
 					},
@@ -735,6 +739,10 @@
 					},
 					"mustChangePassword": {
 						"type": "boolean"
+					},
+					"blocked": {
+						"type": "boolean",
+						"description": "a blocked user can no longer sign in anywhere, until unblocked"
 					},
 					"userType": {
 						"$ref": "#/components/schemas/IUserType"
@@ -3192,6 +3200,112 @@
 						}
 					}
 				}
+			}
+		},
+		"/users/{userId}/block": {
+			"put": {
+				"operationId": "BlockUser",
+				"responses": {
+					"200": {
+						"description": "Ok",
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"$ref": "#/components/schemas/IUser"
+										},
+										{
+											"properties": {
+												"error": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"error"
+											],
+											"type": "object"
+										}
+									]
+								}
+							}
+						}
+					}
+				},
+				"tags": [
+					"Users"
+				],
+				"security": [
+					{
+						"jwt": [
+							"authAdmin",
+							"users:update"
+						]
+					}
+				],
+				"parameters": [
+					{
+						"in": "path",
+						"name": "userId",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				]
+			}
+		},
+		"/users/{userId}/unblock": {
+			"put": {
+				"operationId": "UnblockUser",
+				"responses": {
+					"200": {
+						"description": "Ok",
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"$ref": "#/components/schemas/IUser"
+										},
+										{
+											"properties": {
+												"error": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"error"
+											],
+											"type": "object"
+										}
+									]
+								}
+							}
+						}
+					}
+				},
+				"tags": [
+					"Users"
+				],
+				"security": [
+					{
+						"jwt": [
+							"authAdmin",
+							"users:update"
+						]
+					}
+				],
+				"parameters": [
+					{
+						"in": "path",
+						"name": "userId",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				]
 			}
 		},
 		"/users/{userId}/resetPassword": {

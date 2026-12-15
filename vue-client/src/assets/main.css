@@ -128,6 +128,7 @@ tbody tr:hover { background: rgba(255,255,255,.55); }
 .row-actions button:hover { background: #e1e9ed; color: var(--ink); }
 .status-badge { display: inline-flex; align-items: center; gap: 7px; }
 .status-badge i, .detail-identity span i { width: 7px; height: 7px; display: inline-block; border-radius: 50%; background: var(--success); }
+.status-badge.blocked i { background: var(--danger); }
 .table-empty { min-height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; color: var(--muted); }
 .table-empty .empty-icon { width: 48px; height: 48px; display: grid; place-items: center; margin-bottom: 5px; border-radius: 10px; background: #e7edef; color: #667b8b; }
 .table-empty strong { color: #435361; font-size: 14px; }

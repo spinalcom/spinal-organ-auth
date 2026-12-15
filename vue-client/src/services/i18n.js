@@ -285,7 +285,17 @@ const translations = {
     Admin: "Administrateur",
     "An administrator manages this authentication interface, like authAdmin, and has no access to the platforms: no profile to choose. At first sign-in, the temporary password must be replaced.": "Un administrateur gère cette interface d’authentification, comme authAdmin, et n’a pas accès aux plateformes : aucun profil à choisir. À la première connexion, le mot de passe temporaire doit être remplacé.",
     "Your password is temporary: choose a new password to sign in.": "Votre mot de passe est temporaire : choisissez un nouveau mot de passe pour vous connecter.",
-    PASSWORD_REUSED: "Le nouveau mot de passe doit être différent du mot de passe temporaire."
+    PASSWORD_REUSED: "Le nouveau mot de passe doit être différent du mot de passe temporaire.",
+    Block: "Bloquer",
+    Unblock: "Débloquer",
+    Blocked: "Bloqué",
+    "User blocked.": "Utilisateur bloqué.",
+    "User unblocked.": "Utilisateur débloqué.",
+    "Block {user}? The user is signed out at once and can no longer sign in, until unblocked.": "Bloquer {user} ? L’utilisateur est déconnecté immédiatement et ne peut plus se connecter, jusqu’à son déblocage.",
+    "Unblock {user}? The user can sign in again.": "Débloquer {user} ? L’utilisateur pourra de nouveau se connecter.",
+    "This account is blocked. Contact an administrator.": "Ce compte est bloqué. Contactez un administrateur.",
+    CANNOT_BLOCK_YOURSELF: "Vous ne pouvez pas bloquer votre propre compte.",
+    ACCOUNT_BLOCKED: "Ce compte est bloqué."
   },
   en: {
     ERROR_PASSWORD: "The current password is incorrect.",
@@ -293,6 +303,8 @@ const translations = {
     PASSWORD_INVALID_FORMAT: "The password format is invalid.",
     PASSWORD_TOO_SHORT: "The password must contain at least 12 characters.",
     PASSWORD_REUSED: "The new password must differ from the temporary password.",
+    CANNOT_BLOCK_YOURSELF: "You cannot block your own account.",
+    ACCOUNT_BLOCKED: "This account is blocked.",
     PASSWORD_TOO_LONG: "The password exceeds the maximum allowed length.",
     PASSWORD_WHITESPACE_FORBIDDEN: "The password cannot contain whitespace.",
     PASSWORD_LOWERCASE_REQUIRED: "The password must contain a lowercase letter.",

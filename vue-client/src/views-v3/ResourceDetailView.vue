@@ -57,6 +57,7 @@ function sanitize(value) {
   return Object.fromEntries(Object.entries(value).map(([key, nestedValue]) => [key, sensitiveKey.test(key) ? "••••••••" : sanitize(nestedValue)]));
 }
 function display(key, value) {
+  if (key === "blocked") return t(value ? "Blocked" : "Active");
   if (key === "userType") return t(value === "Super User" ? "Admin" : value || "—");
   if (/(date|time)$/i.test(key) && /^\d{10,13}$/.test(String(value))) {
     const timestamp = Number(value) * (String(value).length === 10 ? 1000 : 1);
@@ -118,6 +119,25 @@ async function resetUserPassword() {
     notify(t("Password reset. The temporary password will only be shown once."), "success");
   } catch (error) {
     notify(getErrorMessage(error));
+  }
+}
+async function toggleUserBlocked() {
+  if (!canManageUser.value || typeof route.query.id !== "string") return;
+  const block = !item.value.blocked;
+  const confirmed = await askConfirmation(
+    block
+      ? t("Block {user}? The user is signed out at once and can no longer sign in, until unblocked.", { user: item.value.userName })
+      : t("Unblock {user}? The user can sign in again.", { user: item.value.userName }),
+    t(block ? "Block" : "Unblock")
+  );
+  if (!confirmed) return;
+
+  try {
+    const { data } = await api.put(`/users/${encodeURIComponent(route.query.id)}/${block ? "block" : "unblock"}`);
+    item.value = data;
+    notify(t(block ? "User blocked." : "User unblocked."), "success");
+  } catch (error) {
+    notify(t(getErrorMessage(error)));
   }
 }
 async function removeUser() {
@@ -299,7 +319,7 @@ onMounted(async () => {
 <template>
   <section class="workspace-view detail-view" :class="{ 'platform-detail-view': props.resourceKey === 'platforms' }">
     <button class="back-link" @click="router.back()"><AppIcon name="arrowLeft" :size="17" /> {{ t("Back") }}</button>
-    <header class="view-header compact"><div><p class="eyebrow">{{ t(resource.label).toUpperCase() }}</p><h2>{{ primaryName }}</h2><p>{{ t("Information and configuration for this {resource}.", { resource: t(resource.singular) }) }}</p></div><div class="detail-actions"><button v-if="canManageUser" class="button secondary" @click="resetUserPassword"><AppIcon name="key" :size="17" /> {{ t("Reset password") }}</button><button v-if="canManageUser" class="button danger" @click="removeUser"><AppIcon name="trash" :size="17" /> {{ t("Delete") }}</button><template v-if="canManagePlatform"><button class="button secondary" :disabled="syncingPlatformData" @click="syncPlatformData"><AppIcon name="sync" :size="17" /> {{ t("Synchronize platform data") }}</button><button class="button secondary" @click="rotatePlatformSecret"><AppIcon name="key" :size="17" /> {{ t("Rotate client secret") }}</button><button class="button danger" @click="removePlatform"><AppIcon name="trash" :size="17" /> {{ t("Delete") }}</button></template><template v-if="canManageApplication"><button class="button secondary" @click="rotateApplicationSecret"><AppIcon name="key" :size="17" /> {{ t("Rotate client secret") }}</button><button class="button danger" @click="removeApplication"><AppIcon name="trash" :size="17" /> {{ t("Delete") }}</button></template><router-link v-if="resource.editRoute" :to="{ name: resource.editRoute, query: { id: route.query.id } }" class="button primary"><AppIcon name="edit" :size="17" /> {{ t("Edit") }}</router-link></div></header>
+    <header class="view-header compact"><div><p class="eyebrow">{{ t(resource.label).toUpperCase() }}</p><h2>{{ primaryName }}</h2><p>{{ t("Information and configuration for this {resource}.", { resource: t(resource.singular) }) }}</p></div><div class="detail-actions"><button v-if="canManageUser" class="button secondary" @click="resetUserPassword"><AppIcon name="key" :size="17" /> {{ t("Reset password") }}</button><button v-if="canManageUser" class="button secondary" @click="toggleUserBlocked"><AppIcon :name="item.blocked ? 'unlock' : 'lock'" :size="17" /> {{ t(item.blocked ? "Unblock" : "Block") }}</button><button v-if="canManageUser" class="button danger" @click="removeUser"><AppIcon name="trash" :size="17" /> {{ t("Delete") }}</button><template v-if="canManagePlatform"><button class="button secondary" :disabled="syncingPlatformData" @click="syncPlatformData"><AppIcon name="sync" :size="17" /> {{ t("Synchronize platform data") }}</button><button class="button secondary" @click="rotatePlatformSecret"><AppIcon name="key" :size="17" /> {{ t("Rotate client secret") }}</button><button class="button danger" @click="removePlatform"><AppIcon name="trash" :size="17" /> {{ t("Delete") }}</button></template><template v-if="canManageApplication"><button class="button secondary" @click="rotateApplicationSecret"><AppIcon name="key" :size="17" /> {{ t("Rotate client secret") }}</button><button class="button danger" @click="removeApplication"><AppIcon name="trash" :size="17" /> {{ t("Delete") }}</button></template><router-link v-if="resource.editRoute" :to="{ name: resource.editRoute, query: { id: route.query.id } }" class="button primary"><AppIcon name="edit" :size="17" /> {{ t("Edit") }}</router-link></div></header>
     <div class="surface-panel detail-panel">
       <div v-if="loading" class="loading-line"></div>
       <div v-else-if="loadError" class="inline-alert" role="alert">{{ t("Unable to load details.") }} {{ loadError }}</div>

@@ -128,6 +128,30 @@ export class UsersController extends Controller {
 		}
 	}
 
+	@Security("jwt", [SCOPES.authAdmin, SCOPES.usersUpdate])
+	@Put("{userId}/block")
+	public async blockUser(@Path() userId: string, @Request() request: express.Request): Promise<IUser | { error: string }> {
+		return this._setUserBlocked(userId, true, request);
+	}
+
+	@Security("jwt", [SCOPES.authAdmin, SCOPES.usersUpdate])
+	@Put("{userId}/unblock")
+	public async unblockUser(@Path() userId: string, @Request() request: express.Request): Promise<IUser | { error: string }> {
+		return this._setUserBlocked(userId, false, request);
+	}
+
+	private async _setUserBlocked(userId: string, blocked: boolean, request: express.Request): Promise<IUser | { error: string }> {
+		try {
+			const actorUserId = (request as express.Request & { user?: { userId?: string } }).user?.userId;
+			const user = await UserService.getInstance().setUserBlocked(userId, blocked, actorUserId);
+			this.setStatus(HttpStatusCode.OK);
+			return user;
+		} catch (error: any) {
+			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
+			return { error: error.message };
+		}
+	}
+
 	@Security("jwt", [SCOPES.authAdmin, SCOPES.usersPasswordUpdate])
 	@Post("{userId}/resetPassword")
 	public async resetUserPassword(@Path() userId: string): Promise<IUserPasswordResetResult | { error: string }> {

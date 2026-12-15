@@ -137,6 +137,11 @@ export class UserService {
 		if (!user) return null;
 
 		const valid = await bcrypt.compare(password, user.info.password.get());
+		// a blocked account opens no session; it is only named to the one who knows its password
+		if (this._isBlocked(user)) {
+			if (valid && reportLockedAccount) throw new OperationError("ACCOUNT_BLOCKED", HttpStatusCode.FORBIDDEN);
+			return null;
+		}
 		if (!trackLoginFailures) return valid ? user : null;
 
 		const now = Date.now();
@@ -357,6 +362,21 @@ export class UserService {
 		return { userName, temporaryPassword };
 	}
 
+	/** blocks or unblocks a user; blocking also ends its sessions (tokens and refresh tokens) */
+	public async setUserBlocked(userId: string, blocked: boolean, actorUserId?: string): Promise<IUser> {
+		const users = await this.getUserNodes();
+		const user = users.find((candidate) => candidate.getId().get() === userId);
+		if (!user || user.info.userName?.get() === AUTH_ADMIN_NAME) throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
+		if (blocked && actorUserId && actorUserId === userId) throw new OperationError("CANNOT_BLOCK_YOURSELF", HttpStatusCode.BAD_REQUEST);
+
+		if (user.info.blocked?.set) user.info.blocked.set(blocked);
+		else user.info.add_attr("blocked", blocked);
+		if (blocked) await TokensService.getInstance().revokeUserTokens(userId);
+
+		await LogsService.getInstance().createLog(user, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_VALID, blocked ? "user blocked" : "user unblocked", { changedFields: ["blocked"] });
+		return this._formatUser(user, await this._getUserPlatforms(user));
+	}
+
 	public async deleteUser(userId: string): Promise<void> {
 		const [userFound] = await this.getUserNodes(userId);
 		if (!userFound) throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
@@ -485,6 +505,10 @@ export class UserService {
 		return updated;
 	}
 
+	private _isBlocked(user: SpinalNode): boolean {
+		return Boolean(user.info?.blocked?.get?.());
+	}
+
 	private _isAdminType(userType: unknown): boolean {
 		return userType === IUserType["Super User"];
 	}
@@ -528,6 +552,7 @@ export class UserService {
 			telephone: userNode.info?.telephone?.get(),
 			info: userNode.info?.info?.get(),
 			mustChangePassword: Boolean(userNode.info?.mustChangePassword?.get?.()),
+			blocked: this._isBlocked(userNode),
 			userType: userNode.info?.userType?.get(),
 			...((platformList && { platformList: this._formatPlatForms(platformList) }) as any),
 		};
