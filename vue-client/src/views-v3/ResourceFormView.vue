@@ -201,7 +201,7 @@ async function submit() {
 }
 
 onMounted(async () => {
-  resource.value.fields.forEach((field) => { form[field.key] = field.type === "profileAssignments" || field.multiple ? [] : field.type === "select" ? field.defaultValue ?? optionValue(field.options?.[0]) ?? "" : ""; });
+  resource.value.fields.forEach((field) => { form[field.key] = field.type === "profileAssignments" || field.multiple ? [] : field.type === "checkbox" ? Boolean(field.defaultValue) : field.type === "select" ? field.defaultValue ?? optionValue(field.options?.[0]) ?? "" : ""; });
   if (props.resourceKey === "platforms") {
     loading.value = true;
     try {
@@ -249,6 +249,10 @@ onMounted(async () => {
             <MultiSelectDropdown v-model="form[field.key]" :options="field.key === 'loginServerIds' ? serverOptions : field.options" :label="field.label" :aria-invalid="Boolean(validationErrors[field.key])" @update:model-value="clearFieldError(field.key)" />
             <small v-if="validationErrors[field.key]" class="field-error" role="alert">{{ validationErrors[field.key] }}</small>
             <small class="field-help">{{ t(field.help || "Select one or more types.") }}</small>
+          </div>
+          <div v-else-if="field.type === 'checkbox'" class="form-field form-check" :class="{ wide: field.wide }">
+            <label><input v-model="form[field.key]" type="checkbox" /><span>{{ t(editing && field.editLabel || field.label) }}</span></label>
+            <small v-if="editing && field.editHelp || field.help" class="field-help">{{ t(editing && field.editHelp || field.help) }}</small>
           </div>
           <label v-else class="form-field" :class="{ wide: field.wide }">
             <span>{{ t(field.label) }} <em v-if="field.required">*</em></span>

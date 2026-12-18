@@ -69,6 +69,8 @@ export interface IUserCreationParams {
 	info?: string; // champs libre optionnel
 	userType?: IUserType;
 	platformList?: IPlatformList[];
+	/** the temporary password must be replaced at first sign-in; true when omitted */
+	mustChangePassword?: boolean;
 }
 
 export interface IUserCreationResult extends IUser {

@@ -69,6 +69,16 @@ export const resources = {
       { key: "userType", label: "User type", type: "select", options: [{ value: "Simple User", label: "Simple User" }, { value: "Super User", label: "Admin" }] },
       { key: "info", label: "Information", type: "textarea", maxLength: 2000, wide: true },
       {
+        key: "mustChangePassword",
+        label: "Require a new password at first sign-in",
+        editLabel: "Require a new password at next sign-in",
+        type: "checkbox",
+        defaultValue: true,
+        wide: true,
+        help: "When unchecked, the user keeps the generated password: share it through a secure channel.",
+        editHelp: "When checked, the user must choose a new password at their next sign-in."
+      },
+      {
         key: "platformList",
         label: "Profiles by platform",
         type: "profileAssignments",
@@ -76,7 +86,7 @@ export const resources = {
         wide: true,
         // an administrator manages Auth only, like authAdmin: no platform, so no profile
         hiddenWhen: { key: "userType", value: "Super User" },
-        hiddenHelp: "An administrator manages this authentication interface, like authAdmin, and has no access to the platforms: no profile to choose. At first sign-in, the temporary password must be replaced."
+        hiddenHelp: "An administrator manages this authentication interface, like authAdmin, and has no access to the platforms: no profile to choose."
       }
     ]
   },

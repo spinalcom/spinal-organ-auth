@@ -698,6 +698,10 @@
 							"$ref": "#/components/schemas/IPlatformList"
 						},
 						"type": "array"
+					},
+					"mustChangePassword": {
+						"type": "boolean",
+						"description": "the temporary password must be replaced at first sign-in; true when omitted"
 					}
 				},
 				"required": [

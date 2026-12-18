@@ -93,7 +93,7 @@ export class UserService {
 		userCreationParams = validateUserCreationPayload(userCreationParams);
 		const initialPassword = generateInitialPassword();
 		this._assertPasswordCoherence(initialPassword, userCreationParams.userName);
-		const creationParams: ValidatedUserCreationParams = { ...userCreationParams, password: initialPassword, mustChangePassword: true };
+		const creationParams: ValidatedUserCreationParams = { ...userCreationParams, password: initialPassword, mustChangePassword: userCreationParams.mustChangePassword !== false };
 
 		const [user] = await this.getUserNodes(userCreationParams.userName);
 
@@ -289,9 +289,11 @@ export class UserService {
 		}
 
 		if (typeof requestBody.mustChangePassword === "boolean") {
+			const wasRequired = Boolean(user.info.mustChangePassword?.get?.());
 			if (user.info.mustChangePassword) user.info.mustChangePassword.set(requestBody.mustChangePassword);
 			else user.info.add_attr("mustChangePassword", requestBody.mustChangePassword);
-			if (requestBody.mustChangePassword) await TokensService.getInstance().revokeUserTokens(user.getId().get());
+			// newly required: the sessions opened without it end; already required, they are left as they are
+			if (requestBody.mustChangePassword && !wasRequired) await TokensService.getInstance().revokeUserTokens(user.getId().get());
 		}
 
 		const oldUserProfileList = await user.getChildren(AUTH_SERVICE_USER_PROFILE_RELATION_NAME);

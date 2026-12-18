@@ -199,6 +199,7 @@ const models: TsoaRoute.Models = {
             "info": {"dataType":"string"},
             "userType": {"ref":"IUserType"},
             "platformList": {"dataType":"array","array":{"dataType":"refObject","ref":"IPlatformList"}},
+            "mustChangePassword": {"dataType":"boolean"},
         },
         "additionalProperties": false,
     },
