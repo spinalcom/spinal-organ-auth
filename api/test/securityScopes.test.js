@@ -1,8 +1,7 @@
 const assert = require("assert").strict;
-const { expressAuthentication, getToken } = require("../src/security");
+const { expressAuthentication } = require("../src/security");
 const { AuthServerModel } = require("../src/SSO/oauth/AuthServerModel");
 const { TokensService } = require("../src/routes/tokens/tokenService");
-const { AUTH_COOKIE_NAME } = require("../src/security/authCookie");
 const { SCOPES } = require("../src/constant");
 
 function createRequest(token) {
@@ -22,76 +21,6 @@ describe("expressAuthentication scope checks", () => {
         originalGetAccessToken = AuthServerModel.instance.getAccessToken;
         originalVerifyScope = AuthServerModel.instance.verifyScope;
         originalCheckIfItsPlatformToken = TokensService.getInstance().checkIfItsPlatformToken;
-    });
-
-    describe("getToken cookie authentication", () => {
-        const originalCorsOrigins = process.env.CORS_ORIGINS;
-
-        after(() => {
-            if (originalCorsOrigins === undefined) delete process.env.CORS_ORIGINS;
-            else process.env.CORS_ORIGINS = originalCorsOrigins;
-        });
-
-        it("reads the HttpOnly token cookie for a configured client origin", () => {
-            process.env.CORS_ORIGINS = "https://client.example.com";
-
-            assert.equal(
-                getToken({
-                    headers: {
-                        origin: "https://client.example.com",
-                        cookie: `theme=dark; ${AUTH_COOKIE_NAME}=jwt-token`,
-                    },
-                    body: {},
-                    query: {},
-                }),
-                "jwt-token"
-            );
-        });
-
-        it("reads the token cookie for a same-origin request without an Origin header", () => {
-            assert.equal(
-                getToken({
-                    headers: { cookie: `${AUTH_COOKIE_NAME}=jwt-token` },
-                    body: {},
-                    query: {},
-                }),
-                "jwt-token"
-            );
-        });
-
-        it("reads the token cookie for an explicit same-origin request", () => {
-            delete process.env.CORS_ORIGINS;
-            assert.equal(
-                getToken({
-                    protocol: "https",
-                    get: (name) => name === "host" ? "auth.example.com" : undefined,
-                    headers: {
-                        origin: "https://auth.example.com",
-                        host: "auth.example.com",
-                        cookie: `${AUTH_COOKIE_NAME}=jwt-token`,
-                    },
-                    body: {},
-                    query: {},
-                }),
-                "jwt-token"
-            );
-        });
-
-        it("does not use a token cookie for an unconfigured origin", () => {
-            process.env.CORS_ORIGINS = "https://client.example.com";
-
-            assert.equal(
-                getToken({
-                    headers: {
-                        origin: "https://untrusted.example.com",
-                        cookie: `${AUTH_COOKIE_NAME}=jwt-token`,
-                    },
-                    body: {},
-                    query: {},
-                }),
-                undefined
-            );
-        });
     });
 
     afterEach(() => {

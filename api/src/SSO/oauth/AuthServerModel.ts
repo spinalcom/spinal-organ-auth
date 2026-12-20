@@ -1,3 +1,4 @@
+import { readStoredJson } from "../../utilities/storedJson";
 import { AuthorizationCode, AuthorizationCodeModel, Client, ClientCredentialsModel, Falsey, PasswordModel, RefreshToken, RefreshTokenModel, Token, User } from "@node-oauth/oauth2-server";
 import { ApplicationService } from "../../routes/authApplication/applicationService";
 import { TokensService } from "../../routes/tokens/tokenService";
@@ -7,9 +8,6 @@ import { RefreshTokenService } from "../../routes/tokens/refreshTokenService";
 import { getScope } from "./utils";
 import { PlatformService } from "../../routes/platform/platformServices";
 import { SpinalNode } from "spinal-model-graph";
-import { PLATFORM_TYPE } from "../../constant";
-
-type PlatformClient = Client & { platformId?: string };
 
 export class AuthServerModel implements AuthorizationCodeModel, ClientCredentialsModel, PasswordModel, RefreshTokenModel {
 	private static _instance: AuthServerModel;
@@ -28,13 +26,11 @@ export class AuthServerModel implements AuthorizationCodeModel, ClientCredential
 		const appFound = applications.find((app) => clientId === app.info.clientId?.get() && (clientSecret === app.info.clientSecret?.get() || !clientSecret));
 		if (!appFound) return null;
 
-		const platformId = appFound.getType().get() === PLATFORM_TYPE ? appFound.getId().get() : undefined;
 		return {
 			id: appFound.getId().get(),
 			client_id: appFound.info.clientId?.get(),
 			grants: appFound.info.grant_types?.get() || [],
 			redirectUris: appFound.info.redirectUri?.get() || appFound.info.redirectUrl?.get(),
-			...(platformId && { platformId }),
 		};
 	}
 
@@ -65,18 +61,15 @@ export class AuthServerModel implements AuthorizationCodeModel, ClientCredential
 			authType: tokenNode.info?.authType?.get(),
 			accessToken: tokenNode.info.token.get(),
 			accessTokenExpiresAt: (expireDate && new Date(expireDate * 1000)) || null,
-			client: tokenNode.info?.client?.get() || {},
-			user: tokenNode.info?.user?.get() || {},
-			...(tokenNode.info.scope && { scope: tokenNode.info.scope.get() }),
+			client: readStoredJson<any>(tokenNode.info?.client, {}),
+			user: readStoredJson<any>(tokenNode.info?.user, {}),
+			...(tokenNode.info.scope && { scope: readStoredJson<string[]>(tokenNode.info.scope, []) }),
 		};
 	}
 
 	public async getUser(username: string, password: string, client: Client): Promise<User | Falsey> {
-		const user = await UserService.getInstance().getUserByCredentials(username, password, false, true, true);
+		const user = await UserService.getInstance().getUserByCredentials(username, password);
 		if (!user) return null;
-
-		const platformId = (client as PlatformClient).platformId;
-		if (platformId && (await UserService.getInstance().getUserPlatformList(user, platformId)).length === 0) return null;
 
 		const obj = {
 			id: user.getId().get(),
@@ -159,7 +152,12 @@ export class AuthServerModel implements AuthorizationCodeModel, ClientCredential
 		const token = await RefreshTokenService.getInstance().getRefreshToken(refreshToken);
 		if (!token) return null;
 
-		return Object.assign(token.info.get(), { refreshTokenExpiresAt: new Date(token.info.refreshTokenExpiresAt.get()) });
+		return Object.assign(token.info.get(), {
+			scope: readStoredJson<string[]>(token.info.scope, []),
+			client: readStoredJson<any>(token.info.client, {}),
+			user: readStoredJson<any>(token.info.user, {}),
+			refreshTokenExpiresAt: new Date(token.info.refreshTokenExpiresAt.get()),
+		});
 	}
 
 	public revokeToken(token: RefreshToken): Promise<boolean> {

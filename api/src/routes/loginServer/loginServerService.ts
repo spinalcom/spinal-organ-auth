@@ -5,7 +5,6 @@ import { CONNECTION_METHODS, LOGIN_SERVER_CONTEXT_NAME, LOGIN_SERVER_CONTEXT_TYP
 import { OperationError } from "../../utilities/operation-error";
 import { Http2ServerRequest } from "http2";
 import { HttpStatusCode } from "../../utilities/http-status-code";
-import { removeNodeFromRelationParents } from "../../utilities/graphRelations";
 
 class LoginServerService {
 	public context: SpinalContext;
@@ -41,10 +40,6 @@ class LoginServerService {
 		if (!serverId) return servers;
 
 		return servers.filter((el) => el.getId().get() === serverId || el.info?.authentication_info?.clientId?.get() === serverId);
-	}
-
-	public getLocalServer(): SpinalNode {
-		return this._localServer;
 	}
 
 	public async getServeralServersById(serverIds: string[]) {
@@ -88,8 +83,6 @@ class LoginServerService {
 
 		if (server.getId().get() === this._localServer.getId().get()) throw new OperationError("You cannot delete local server", HttpStatusCode.FORBIDDEN);
 
-		await removeNodeFromRelationParents(server, PLATFORM_TO_LOGIN_SERVER, SPINAL_RELATION_PTR_LST_TYPE);
-		await removeNodeFromRelationParents(server, LOGIN_SERVER_RELATION_NAME, SPINAL_RELATION_PTR_LST_TYPE);
 		return server.removeFromGraph();
 	}
 

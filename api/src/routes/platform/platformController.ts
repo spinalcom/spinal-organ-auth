@@ -23,7 +23,7 @@
  */
 
 import { Body, Controller, Delete, Get, Path, Post, Put, Route, Security, SuccessResponse, Tags } from "tsoa";
-import { IPlatform, IPlatformCreateRequest, IPlatformCreationResult, IPlatformSecretRotationResult, IPlatformUpdateParams, IRegisterKeyObject, IPlatformLogs } from "./platform.model";
+import { IPlatform, IPlatformCreateRequest, IPlatformUpdateParams, IRegisterKeyObject, IPlatformLogs } from "./platform.model";
 import { IUserProfile } from "./userProfile.model";
 import { IAppProfile } from "./appProfile.model";
 import { PlatformService } from "./platformServices";
@@ -38,10 +38,9 @@ export class PlatformsController extends Controller {
 	@Security("jwt", [SCOPES.authAdmin, SCOPES.platformsCreate])
 	@SuccessResponse("201", "Created") // Custom success response
 	@Post()
-	public async createPlateform(@Body() requestBody: IPlatformCreateRequest): Promise<IPlatformCreationResult | { error: string }> {
+	public async createPlateform(@Body() requestBody: IPlatformCreateRequest): Promise<any> {
 		try {
 			let platform = await PlatformService.getInstance().createPlateform(requestBody);
-			this.setHeader("Cache-Control", "no-store");
 			this.setStatus(HttpStatusCode.CREATED);
 			return platform;
 		} catch (error: any) {
@@ -122,20 +121,6 @@ export class PlatformsController extends Controller {
 			const updated = await PlatformService.getInstance().updatePlateform(platformId, requestBody);
 			this.setStatus(HttpStatusCode.OK);
 			return updated;
-		} catch (error: any) {
-			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
-			return { error: error.message };
-		}
-	}
-
-	@Security("jwt", [SCOPES.authAdmin, SCOPES.platformsUpdate])
-	@Post("{platformId}/rotateSecret")
-	public async rotatePlatformSecret(@Path() platformId: string): Promise<IPlatformSecretRotationResult | { error: string }> {
-		try {
-			const credentials = await PlatformService.getInstance().rotateClientSecret(platformId);
-			this.setHeader("Cache-Control", "no-store");
-			this.setStatus(HttpStatusCode.OK);
-			return credentials;
 		} catch (error: any) {
 			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
 			return { error: error.message };

@@ -22,15 +22,12 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { Body, Controller, Delete, Get, Path, Post, Put, Request, Route, Security, SuccessResponse, Tags } from "tsoa";
-import * as express from "express";
-import { IUser, IUserCreationParams, IUserCreationResult, IUserPasswordResetResult, IUserUpdateParams, IUserLoginParams, IAuthAdminUpdateParams, IUserLogs, IUpdateUserPassword } from "./user.model";
+import { Body, Controller, Delete, Get, Path, Post, Put, Route, Security, SuccessResponse, Tags } from "tsoa";
+import { IUser, IUserCreationParams, IUserUpdateParams, IUserLoginParams, IAuthAdminUpdateParams, IUserLogs, IUpdateUserPassword } from "./user.model";
 import { UserService } from "./userService";
-import { IUserSession, IUserToken } from "../tokens/token.model";
-import { TokensService } from "../tokens/tokenService";
+import { IUserToken } from "../tokens/token.model";
 import { HttpStatusCode } from "../../utilities/http-status-code";
 import { SCOPES } from "../../constant";
-import { setAuthCookie } from "../../security/authCookie";
 
 @Tags("Users")
 @Route("users")
@@ -38,10 +35,9 @@ export class UsersController extends Controller {
 	@Security("jwt", [SCOPES.authAdmin, SCOPES.usersCreate])
 	@SuccessResponse("201", "Created") // Custom success response
 	@Post()
-	public async createUser(@Body() requestBody: IUserCreationParams): Promise<IUserCreationResult | { error: string }> {
+	public async createUser(@Body() requestBody: IUserCreationParams): Promise<IUser | { error: string }> {
 		try {
 			let user = await UserService.getInstance().createUser(requestBody);
-			this.setHeader("Cache-Control", "no-store");
 			this.setStatus(HttpStatusCode.CREATED);
 			return user;
 		} catch (error: any) {
@@ -128,20 +124,6 @@ export class UsersController extends Controller {
 		}
 	}
 
-	@Security("jwt", [SCOPES.authAdmin, SCOPES.usersPasswordUpdate])
-	@Post("{userId}/resetPassword")
-	public async resetUserPassword(@Path() userId: string): Promise<IUserPasswordResetResult | { error: string }> {
-		try {
-			const result = await UserService.getInstance().resetUserPassword(userId);
-			this.setHeader("Cache-Control", "no-store");
-			this.setStatus(HttpStatusCode.OK);
-			return result;
-		} catch (error: any) {
-			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
-			return { error: error.message };
-		}
-	}
-
 	@Security("jwt", [SCOPES.authAdmin, SCOPES.selfUpdate])
 	@Put()
 	public async updateAuthAdmin(@Body() requestBody: IAuthAdminUpdateParams): Promise<IUser | { error: string }> {
@@ -183,26 +165,11 @@ export class UsersController extends Controller {
 
 	@Security("all")
 	@Post("/login")
-	public async login(@Body() requestBody: IUserLoginParams, @Request() request: express.Request): Promise<IUserToken | IUserSession | { error: string }> {
+	public async login(@Body() requestBody: IUserLoginParams): Promise<IUserToken | { error: string }> {
 		try {
-			const platformHeader = request.headers["x-access-token"];
-			const platformToken = Array.isArray(platformHeader) ? platformHeader[0] : platformHeader;
-			let platformId: string | undefined;
-
-			if (platformToken) {
-				const platform = await TokensService.getInstance().checkIfItsPlatformToken(platformToken);
-				platformId = platform.getId().get();
-			}
-
-			const userToken = await UserService.getInstance().login(requestBody, platformId);
-			if (platformToken) {
-				this.setStatus(HttpStatusCode.OK);
-				return userToken;
-			}
-
-			setAuthCookie(request.res as any, userToken.token, userToken.expieredToken);
+			const userToken = await UserService.getInstance().login(requestBody);
 			this.setStatus(HttpStatusCode.OK);
-			return this._formatSession(userToken);
+			return userToken;
 		} catch (error: any) {
 			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
 			return { error: error.message };
@@ -211,12 +178,11 @@ export class UsersController extends Controller {
 
 	@Security("all")
 	@Post("/loginAuthAdmin")
-	public async loginAuthAdmin(@Body() requestBody: IUserLoginParams, @Request() request: express.Request): Promise<IUserSession | { error: string }> {
+	public async loginAuthAdmin(@Body() requestBody: IUserLoginParams): Promise<IUserToken | { error: string }> {
 		try {
 			const userToken = await UserService.getInstance().loginAuthAdmin(requestBody);
-			setAuthCookie(request.res as any, userToken.token, userToken.expieredToken);
 			this.setStatus(HttpStatusCode.OK);
-			return this._formatSession(userToken);
+			return userToken;
 		} catch (error: any) {
 			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
 			return { error: error.message };
@@ -246,10 +212,5 @@ export class UsersController extends Controller {
 			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
 			return { error: error.message };
 		}
-	}
-
-	private _formatSession(userToken: IUserToken): IUserSession {
-		const { token, ...session } = userToken;
-		return session;
 	}
 }

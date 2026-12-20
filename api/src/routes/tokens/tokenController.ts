@@ -22,15 +22,12 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { Body, Controller, Get, Post, Request, Route, Security, Tags } from "tsoa";
-import * as express from "express";
+import { Body, Controller, Get, Post, Route, Security, Tags } from "tsoa";
 import { IToken, IUserToken, IApplicationToken } from "./token.model";
 import { TokensService } from "./tokenService";
 import { HttpStatusCode } from "../../utilities/http-status-code";
 import { createRedirectToBosUrl } from "../../utilities/redirectToBos";
 import { SCOPES } from "../../constant";
-import { clearAuthCookie, getAuthCookie } from "../../security/authCookie";
-import { UserService } from "../authUser/userService";
 
 type ITokenProfileRequest = {
 	token: string;
@@ -50,28 +47,6 @@ type IRevokeTokenRequest = {
 @Tags("Tokens")
 @Route("tokens")
 export class TokensController extends Controller {
-	@Security("jwt")
-	@Get("/verifySession")
-	public async verifySession(@Request() request: express.Request): Promise<{ authenticated: boolean; userName?: string }> {
-		const userId = (request as express.Request & { user?: { userId?: string } }).user?.userId;
-		const user = userId ? await UserService.getInstance().getUser(userId) : undefined;
-		this.setStatus(HttpStatusCode.OK);
-		return { authenticated: true, ...(user?.userName ? { userName: user.userName } : {}) };
-	}
-
-	@Security("jwt")
-	@Post("/logout")
-	public async logout(@Request() request: express.Request): Promise<{ message: string }> {
-		try {
-			const token = getAuthCookie(request.headers.cookie);
-			if (token) await TokensService.getInstance().removeToken(token);
-		} finally {
-			clearAuthCookie(request.res);
-		}
-		this.setStatus(HttpStatusCode.OK);
-		return { message: "Logged out" };
-	}
-
 	@Security("jwt", [SCOPES.authAdmin, SCOPES.tokensRead])
 	@Get("")
 	public async getTokens(): Promise<IToken[] | { error: string }> {

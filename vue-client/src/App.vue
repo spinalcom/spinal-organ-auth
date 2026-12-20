@@ -1,149 +1,187 @@
-<script setup>
-import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
-import AppHeader from "./components/AppHeader.vue";
-import AppSidebar from "./components/AppSidebar.vue";
-import AppIcon from "./components/AppIcon.vue";
-import { resources } from "./config/resources";
-import { resolveConfirmation, ui } from "./services/ui";
-import { locale, setLocale, t } from "./services/i18n";
-
-const route = useRoute();
-const router = useRouter();
-const standalone = computed(() => route.meta.standalone);
-const pageDetailsOpen = ref(false);
-watch(locale, (language) => {
-  document.documentElement.lang = language;
-  document.title = `SpinalCom · ${t("Authentication Administration")}`;
-}, { immediate: true });
-
-const pageDetails = computed(() => {
-  const resource = resources[route.meta.resource];
-  if (!resource) {
-    return {
-      title: t("Dashboard"),
-      description: t("Access resources and administration tools from the navigation menu."),
-      items: ["Users and applications", "Platforms and servers", "Unique codes and audit logs"].map((item) => t(item))
-    };
-  }
-
-  if (route.meta.pageType === "form") {
-    const editing = route.meta.mode === "edit";
-    return {
-      title: `${t(editing ? "Edit" : "Create")} ${t(resource.singular)}`,
-      description: t(
-        editing ? "Update the information for this {resource}." : "Enter the information needed to create this {resource}.",
-        { resource: t(resource.singular) }
-      ),
-      items: resource.fields.map((field) => `${t(field.label)}${field.required ? ` (${t("required")})` : ""}`)
-    };
-  }
-
-  if (route.meta.pageType === "detail") {
-    return {
-      title: t("Details for {resource}", { resource: t(resource.singular) }),
-      description: t("View the available information for this {resource}.", { resource: t(resource.singular) }),
-      items: resource.fields?.map((field) => t(field.label)) || resource.columns.map((column) => t(column.label))
-    };
-  }
-
-  const items = resource.columns.map((column) => t(column.label));
-  if (route.meta.resource === "codes") {
-    items.push(t("Filter codes by availability or usage."), t("Select multiple codes to delete them."));
-  }
-  return {
-    title: t("List: {resource}", { resource: t(resource.label) }),
-    description: t("Search and manage the available {resource}.", { resource: t(resource.label).toLowerCase() }),
-    items
-  };
-});
-
-watch(() => route.fullPath, () => {
-  pageDetailsOpen.value = false;
-});
-
-function handleUnauthorized() {
-  if (route.name === "Login" || route.name === "Authorize") return;
-  router.replace({ name: "Login", query: { redirect: route.fullPath } });
-}
-
-window.addEventListener("auth:unauthorized", handleUnauthorized);
-onBeforeUnmount(() => window.removeEventListener("auth:unauthorized", handleUnauthorized));
-
-async function copyCredentials() {
-  const text = (ui.credentials?.items || []).map((item) => `${item.label}: ${item.value}`).join("\n");
-  await navigator.clipboard?.writeText(text);
-}
-</script>
-
 <template>
-  <div class="app-root" :class="{ 'sidebar-collapsed': ui.sidebarCollapsed }">
-    <template v-if="!standalone">
-      <AppHeader />
-      <AppSidebar />
-      <main class="main-canvas"><router-view /></main>
-      <button
-        class="page-details-toggle"
-        type="button"
-        :title="t('Page details')"
-        :aria-label="t('Show page details')"
-        aria-controls="page-details-panel"
-        :aria-expanded="pageDetailsOpen"
-        @click="pageDetailsOpen = !pageDetailsOpen"
-      >
-        <AppIcon name="info" :size="22" />
-      </button>
-      <section
-        v-if="pageDetailsOpen"
-        id="page-details-panel"
-        class="page-details-panel"
-        role="region"
-        aria-labelledby="page-details-title"
-      >
-        <header class="page-details-heading">
-          <div>
-            <p class="eyebrow">{{ t("PAGE INFORMATION") }}</p>
-            <h2 id="page-details-title">{{ pageDetails.title }}</h2>
-          </div>
-          <button type="button" class="icon-button" :aria-label="t('Close page details')" @click="pageDetailsOpen = false">
-            <AppIcon name="close" :size="18" />
-          </button>
-        </header>
-        <p>{{ pageDetails.description }}</p>
-        <ul v-if="pageDetails.items.length">
-          <li v-for="item in pageDetails.items" :key="item">{{ item }}</li>
-        </ul>
-      </section>
-    </template>
-    <template v-else>
-      <router-view />
-      <div class="language standalone-language" role="group" :aria-label="t('Language')">
-        <button type="button" :class="{ active: locale === 'fr' }" :aria-pressed="locale === 'fr'" @click="setLocale('fr')">FR</button>
-        <button type="button" :class="{ active: locale === 'en' }" :aria-pressed="locale === 'en'" @click="setLocale('en')">EN</button>
+  <div id="app">
+    <div
+      v-if="isRouteLoading"
+      class="pageLoader"
+      role="status"
+      aria-live="polite"
+    >
+      <div class="loaderCard">
+        <v-progress-circular
+          :size="50"
+          color="primary"
+          indeterminate
+        ></v-progress-circular>
       </div>
-    </template>
-
-    <Transition name="toast">
-      <div v-if="ui.toast" class="toast" :class="ui.toast.type" role="status">{{ ui.toast.message }}</div>
-    </Transition>
-
-    <div v-if="ui.confirm" class="modal-layer" @click.self="resolveConfirmation(false)">
-      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-        <div class="modal-icon warning"><AppIcon name="trash" :size="23" /></div>
-        <h2 id="confirm-title">{{ ui.confirm.title }}</h2>
-        <p>{{ ui.confirm.message }}</p>
-        <div class="modal-actions"><button class="button secondary" @click="resolveConfirmation(false)">{{ t("Cancel") }}</button><button class="button danger" @click="resolveConfirmation(true)">{{ t("Confirm") }}</button></div>
-      </section>
     </div>
 
-    <div v-if="ui.credentials" class="modal-layer">
-      <section class="modal-card credentials" role="dialog" aria-modal="true">
-        <div class="modal-icon success"><AppIcon name="key" :size="23" /></div>
-        <h2>{{ ui.credentials.title }}</h2>
-        <p>{{ t("These credentials will not be shown again. Copy them now.") }}</p>
-        <label v-for="item in ui.credentials.items" :key="item.label" class="credential-field"><span>{{ item.label }}</span><input :value="item.value" readonly /></label>
-        <div class="modal-actions"><button class="button secondary" @click="copyCredentials">{{ t("Copy all") }}</button><button class="button primary" @click="ui.credentials = null">{{ t("I’ve copied them") }}</button></div>
-      </section>
-    </div>
+    <Navbar v-if="!isLoginRoute"></Navbar>
+    <router-view class="content" :class="{ auth: isLoginRoute }" />
+
+    <v-snackbar
+      v-model="popup.visible"
+      :color="popup.color"
+      :timeout="popup.timeout"
+      top
+      right
+    >
+      {{ popup.message }}
+    </v-snackbar>
+
+    <v-dialog v-model="confirmPopup.visible" max-width="520" persistent>
+      <v-card>
+        <v-card-title class="headline">{{ confirmPopup.title }}</v-card-title>
+        <v-card-text>{{ confirmPopup.message }}</v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn text @click="resolveConfirmation(false)">
+            {{ confirmPopup.cancelText }}
+          </v-btn>
+          <v-btn color="red darken-1" text @click="resolveConfirmation(true)">
+            {{ confirmPopup.confirmText }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
+
+<script>
+import Navbar from "./views/SideBar.vue";
+import { routeLoadingState } from "./router";
+import { POPUP_EVENT_NAME, CONFIRM_EVENT_NAME } from "./services/popup";
+
+export default {
+  name: "App",
+  components: {
+    Navbar,
+  },
+  data() {
+    return {
+      popup: {
+        visible: false,
+        message: "",
+        color: "error",
+        timeout: 4000,
+      },
+      confirmPopup: {
+        visible: false,
+        title: "Confirmation",
+        message: "",
+        confirmText: "Confirmer",
+        cancelText: "Annuler",
+        resolve: null,
+      },
+    };
+  },
+  methods: {
+    onPopupEvent(event) {
+      const detail = event && event.detail ? event.detail : {};
+      this.popup.message = detail.message || "Une erreur est survenue.";
+      this.popup.color = detail.color || "error";
+      this.popup.timeout = detail.timeout || 4000;
+      this.popup.visible = false;
+
+      this.$nextTick(() => {
+        this.popup.visible = true;
+      });
+    },
+    onConfirmEvent(event) {
+      const detail = event && event.detail ? event.detail : {};
+      this.confirmPopup.title = detail.title || "Confirmation";
+      this.confirmPopup.message = detail.message || "Voulez-vous continuer ?";
+      this.confirmPopup.confirmText = detail.confirmText || "Confirmer";
+      this.confirmPopup.cancelText = detail.cancelText || "Annuler";
+      this.confirmPopup.resolve =
+        typeof detail.resolve === "function" ? detail.resolve : null;
+      this.confirmPopup.visible = true;
+    },
+    resolveConfirmation(value) {
+      const resolver = this.confirmPopup.resolve;
+      this.confirmPopup.visible = false;
+      this.confirmPopup.resolve = null;
+
+      if (resolver) resolver(value);
+    },
+  },
+  computed: {
+    isLoginRoute() {
+      return (
+        this.$route.path === "/Login" ||
+        this.$route.path === "/login" ||
+        this.$route.path.toLowerCase().includes("/authorize")
+      );
+    },
+    isRouteLoading() {
+      return routeLoadingState.isLoading;
+    },
+  },
+  mounted() {
+    window.addEventListener(POPUP_EVENT_NAME, this.onPopupEvent);
+    window.addEventListener(CONFIRM_EVENT_NAME, this.onConfirmEvent);
+  },
+  beforeDestroy() {
+    window.removeEventListener(POPUP_EVENT_NAME, this.onPopupEvent);
+    window.removeEventListener(CONFIRM_EVENT_NAME, this.onConfirmEvent);
+  },
+};
+</script>
+
+<style>
+#app .content {
+  margin-top: 80px;
+  padding: 10px;
+}
+
+.content.auth {
+  margin: 0 !important;
+  padding: 10px;
+}
+
+.pageLoader {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loaderCard {
+  min-width: 180px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 18px 24px;
+}
+
+.loaderCard p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.loaderSpinner {
+  width: 34px;
+  height: 34px;
+  border: 4px solid #d6d6d6;
+  border-top-color: #1976d2;
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+</style>

@@ -22,14 +22,12 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { Body, Controller, Delete, Get, Path, Post, Put, Request, Route, Security, SuccessResponse, Tags } from "tsoa";
-import * as express from "express";
-import { IApplication, IApplicationCreationParams, IApplicationCreationResult, IApplicationSecretRotationResult, IApplicationUpdateParams, IApplicationLoginParams, IApplicationLogs } from "./application.model";
+import { Body, Controller, Delete, Get, Path, Post, Put, Route, Security, SuccessResponse, Tags } from "tsoa";
+import { IApplication, IApplicationCreationParams, IApplicationUpdateParams, IApplicationLoginParams, IApplicationLogs } from "./application.model";
 import { ApplicationService } from "./applicationService";
 import { IApplicationToken } from "../tokens/token.model";
 import { HttpStatusCode } from "../../utilities/http-status-code";
 import { SCOPES } from "../../constant";
-import { TokensService } from "../tokens/tokenService";
 
 let applicationService = ApplicationService.getInstance();
 
@@ -39,10 +37,9 @@ export class ApplicationsController extends Controller {
 	@Security("jwt", [SCOPES.authAdmin, SCOPES.applicationsCreate])
 	@SuccessResponse("201", "Created") // Custom success response
 	@Post()
-	public async createApplication(@Body() requestBody: IApplicationCreationParams): Promise<IApplicationCreationResult | { error: string }> {
+	public async createApplication(@Body() requestBody: IApplicationCreationParams): Promise<IApplication | { error: string }> {
 		try {
 			let application = await applicationService.createApplication(requestBody);
-			this.setHeader("Cache-Control", "no-store");
 			this.setStatus(HttpStatusCode.CREATED);
 			return application;
 		} catch (error: any) {
@@ -104,33 +101,10 @@ export class ApplicationsController extends Controller {
 		}
 	}
 
-	@Security("jwt", [SCOPES.authAdmin, SCOPES.applicationsUpdate])
-	@Post("{applicationId}/rotateSecret")
-	public async rotateApplicationSecret(@Path() applicationId: string): Promise<IApplicationSecretRotationResult | { error: string }> {
-		try {
-			const credentials = await applicationService.rotateClientSecret(applicationId);
-			this.setHeader("Cache-Control", "no-store");
-			this.setStatus(HttpStatusCode.OK);
-			return credentials;
-		} catch (error: any) {
-			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
-			return { error: error.message };
-		}
-	}
-
 	@Post("/login")
-	public async login(@Body() requestBody: IApplicationLoginParams, @Request() request: express.Request): Promise<IApplicationToken | { error: string }> {
+	public async login(@Body() requestBody: IApplicationLoginParams): Promise<IApplicationToken | { error: string }> {
 		try {
-			const platformHeader = request.headers["x-access-token"];
-			const platformToken = Array.isArray(platformHeader) ? platformHeader[0] : platformHeader;
-			let platformId: string | undefined;
-
-			if (platformToken) {
-				const platform = await TokensService.getInstance().checkIfItsPlatformToken(platformToken);
-				platformId = platform.getId().get();
-			}
-
-			const appToken = await applicationService.login(requestBody, platformId);
+			const appToken = await applicationService.login(requestBody);
 			this.setStatus(HttpStatusCode.OK);
 			return appToken;
 		} catch (error: any) {
