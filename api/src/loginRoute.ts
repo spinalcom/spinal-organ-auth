@@ -12,7 +12,7 @@ import { URLSearchParams } from "url";
 export async function redirectToLoginPage(req: express.Request, res: express.Response) {
 	try {
 		const platformInstance = PlatformService.getInstance();
-		const client_id = req.params?.plateformClientId;
+		const client_id = req.params?.plateformClientId as string;
 		if (!client_id) throw { status: HttpStatusCode.BAD_REQUEST, message: "invalid clientId" };
 		const session = (req as any).session;
 		const requestedClientUrl = normalizeClientUrl(req.query.clientUrl);
@@ -46,7 +46,7 @@ export async function redirectToLoginPage(req: express.Request, res: express.Res
 }
 
 export async function LogWithServer(req: express.Request, res: express.Response) {
-	const { platformId, serverId } = req.params;
+	const { platformId, serverId } = req.params as Record<string, string>;
 	let [server] = await loginService.getLoginServer(serverId);
 
 	try {
@@ -80,7 +80,7 @@ export async function LogWithServer(req: express.Request, res: express.Response)
 }
 
 async function loginWithLocal(req: express.Request, res: express.Response) {
-	const { platformId, serverId } = req.params;
+	const { platformId, serverId } = req.params as Record<string, string>;
 	try {
 		const requestedClientUrl = normalizeClientUrl(req.query.clientUrl);
 		if (requestedClientUrl) (req as any).session.loginClientUrl = requestedClientUrl;

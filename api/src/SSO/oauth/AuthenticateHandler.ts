@@ -1,4 +1,4 @@
-import { Falsey, User, InvalidArgumentError, Request } from "express-oauth-server";
+import { Falsey, User, InvalidArgumentError, Request } from "@node-oauth/oauth2-server";
 
 export class AuthenticateHandler {
 	constructor(private options: any) {

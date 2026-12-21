@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
-import * as globalCache from "global-cache";
+import globalCache = require("global-cache");
 import { PlatformService } from "../routes/platform/platformServices";
 import { TokensService } from "../routes/tokens/tokenService";
 import { IPlatform } from "../routes/platform/platform.model";

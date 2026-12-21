@@ -1,5 +1,5 @@
 import { AuthenticateCallback, AuthenticateOptions, Authenticator } from "passport";
-import * as OpenIDConnectStrategy from "passport-openidconnect";
+import OpenIDConnectStrategy = require("passport-openidconnect");
 import loginService from "../../routes/loginServer/loginServerService";
 import { IOpenIdAuthenticationInfo } from "../../routes/platform/platform.model";
 import * as Express from "express";

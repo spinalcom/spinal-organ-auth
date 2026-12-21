@@ -6,7 +6,7 @@ import { HttpStatusCode } from "../../utilities/http-status-code";
 export function registerRedirectToBosRoute(app: express.Application) {
 	app.get("/tokens/redirect/:sessionId", async (req: express.Request, res: express.Response) => {
 		try {
-			const sessionId = req.params.sessionId;
+			const sessionId = req.params.sessionId as string;
 			const { platform, callbackUrl, tokenInfo, apiUrl } = (await getSessionData(sessionId)) || {};
 
 			if (!tokenInfo || !tokenInfo.token) throw { status: HttpStatusCode.BAD_REQUEST, message: "tokenInfo not found" };

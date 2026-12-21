@@ -1,4 +1,4 @@
-import * as OAuth2Server from "@node-oauth/oauth2-server";
+import OAuth2Server = require("@node-oauth/oauth2-server");
 import * as url from "url";
 
 import { AuthServerModel } from "./AuthServerModel";
