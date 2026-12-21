@@ -62,7 +62,7 @@
 		"passport": "^0.7.0",
 		"passport-openidconnect": "^0.1.2",
 		"promise.any": "^2.0.6",
-		"spinal-core-connectorjs": "git+https://github.com/spinalcom/spinal-core-connectorjs.git",
+		"spinal-core-connectorjs": "git+https://github.com/spinalcom/spinal-core-connectorjs.git#a3ff78bd306f2786cacb10383009367ac5543bb8",
 		"spinal-core-connectorjs_type": "git+https://github.com/spinalcom/spinal-core-connectorjs_type.git",
 		"spinal-env-viewer-graph-service": "git+https://github.com/spinalcom/Spinal-Graph-Service.git",
 		"spinal-lib-organ-monitoring": "git+https://github.com/spinalcom/spinal-lib-organ-monitoring.git",
@@ -71,5 +71,8 @@
 		"tsoa": "^4.1.3",
 		"uuid": "^11.1.1",
 		"xml2js": "^0.6.2"
+	},
+	"overrides": {
+		"spinal-core-connectorjs": "$spinal-core-connectorjs"
 	}
 }
