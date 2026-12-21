@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "kind": "server",
+  "node": "24",
+  "install": {
+    "mode": "auto",
+    "libraries": "lock"
+  },
+  "build": {
+    "mode": "command",
+    "command": "(cd api && npm run build) && (cd vue-client && npm run build)"
+  },
+  "run": [
+    {
+      "name": "auth",
+      "script": "index.js",
+      "mode": "daemon",
+      "cwd": "api",
+      "default": true
+    }
+  ],
+  "port": {
+    "env": "REQUESTS_PORT",
+    "prefix": "auth",
+    "websocket": false
+  },
+  "env": {
+    "template": "api/.env.example",
+    "secrets": [
+      "AUTH_ADMIN_PASSWORD",
+      "REGISTER_KEY",
+      "SPINAL_PASSWORD",
+      "TOKEN_BOS_ADMIN",
+      "TOKEN_SECRET"
+    ]
+  },
+  "ready": {
+    "port": true
+  },
+  "needs": [
+    "spinalhub"
+  ]
+}

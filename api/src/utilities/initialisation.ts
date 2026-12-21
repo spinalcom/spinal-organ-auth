@@ -91,7 +91,7 @@ export async function initPlatformService() {
 // 			let res = await PlatformService.getInstance().createRegisterKeyNode();
 
 // 			if (res) {
-// 				console.log("register key created ...", res);
+// 				console.log("register key created (its value is in the Auth admin page, not in this log)");
 // 				return res;
 // 			}
 // 		}

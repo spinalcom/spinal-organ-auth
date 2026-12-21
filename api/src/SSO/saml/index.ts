@@ -1,4 +1,5 @@
 import { AuthenticateCallback, AuthenticateOptions, Authenticator } from "passport";
+import type * as passport from "passport";
 import * as express from "express";
 import { MultiSamlStrategy } from "@node-saml/passport-saml";
 import type { Profile, VerifiedCallback } from "@node-saml/passport-saml";
@@ -38,8 +39,9 @@ class SpinalPassportSaml extends Authenticator {
 				},
 				this._verifyWithRequest.bind(this),
 				// single logout is not used: a logout request from the IdP is accepted without effect
-				(_req: express.Request, _profile: Profile | null, done: VerifiedCallback) => done(null, {}),
-			),
+				// (_req untyped: @node-saml/passport-saml types use @types/express 4)
+				(_req: unknown, _profile: Profile | null, done: VerifiedCallback) => done(null, {}),
+			) as unknown as passport.Strategy, // @node-saml/passport-saml types use @types/express 4
 		);
 	}
 
@@ -63,7 +65,9 @@ class SpinalPassportSaml extends Authenticator {
 		const state = { serverId, platformId, ...(typeof clientUrl === "string" && clientUrl ? { clientUrl } : {}) };
 		const id = this.loginStates.create(state);
 		(req as SamlRequest).samlLogin = { id, state: this.loginStates.peek(id)! };
-		(req.query as any).RelayState = id;
+		// Express 5: req.query is a getter that parses the URL again on each read, so an added key is
+		// lost; give the request a fixed copy of its query that carries the RelayState
+		Object.defineProperty(req, "query", { value: { ...req.query, RelayState: id }, writable: true, configurable: true, enumerable: true });
 	}
 
 	private _getSamlOptions(req: express.Request, done: StrategyOptionsCallback) {
