@@ -10,8 +10,20 @@ import { PlatformService } from "../../routes/platform/platformServices";
 import { SpinalNode } from "spinal-model-graph";
 import { PLATFORM_TYPE } from "../../constant";
 import { hasValidTokenLifetime } from "../../security/tokenLifetime";
+const bcrypt = require("bcrypt");
 
 type PlatformClient = Client & { platformId?: string };
+
+/**
+ * The client secret is stored hashed with bcrypt. Compare it, never match the stored value in
+ * clear: a clear `===` against a hash both refuses the legitimate secret and accepts the hash
+ * itself as the secret (pass-the-hash). Legacy records stored in clear keep working ($2 = bcrypt).
+ */
+async function verifyClientSecret(candidate: string, stored: unknown): Promise<boolean> {
+	if (typeof candidate !== "string" || candidate.length === 0 || typeof stored !== "string" || stored.length === 0) return false;
+	if (stored.startsWith("$2")) return bcrypt.compare(candidate, stored);
+	return candidate === stored;
+}
 
 export class AuthServerModel implements AuthorizationCodeModel, ClientCredentialsModel, PasswordModel, RefreshTokenModel {
 	private static _instance: AuthServerModel;
@@ -27,7 +39,16 @@ export class AuthServerModel implements AuthorizationCodeModel, ClientCredential
 	public async getClient(clientId: string, clientSecret: string): Promise<Client | Falsey> {
 		const applications = await this._getAllApplications();
 
-		const appFound = applications.find((app) => clientId === app.info.clientId?.get() && (clientSecret === app.info.clientSecret?.get() || !clientSecret));
+		// When a secret is supplied (token endpoint) it is verified against the stored bcrypt hash.
+		// When none is supplied (authorize endpoint of the authorization_code flow) the client is
+		// matched by id only, as before: the secret is checked later, at the token exchange.
+		let appFound: SpinalNode | undefined;
+		for (const app of applications) {
+			if (clientId !== app.info.clientId?.get()) continue;
+			if (clientSecret && !(await verifyClientSecret(clientSecret, app.info.clientSecret?.get()))) continue;
+			appFound = app;
+			break;
+		}
 		if (!appFound) return null;
 
 		const platformId = appFound.getType().get() === PLATFORM_TYPE ? appFound.getId().get() : undefined;
