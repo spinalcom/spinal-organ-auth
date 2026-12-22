@@ -64,7 +64,7 @@ describe("password change lockout", () => {
         assert.ok(user.info.lockedUntil.get() > Date.now());
         await assert.rejects(
             () => service.updateUserPassword("alice", { userLastPassword: "Correct#Password1", newPassword: "New#Password123" }),
-            (error) => error.message === "ACCOUNT_LOCKED" && error.status === 423,
+            (error) => error.message === "ERROR_PASSWORD" && error.status === 403,
         );
     });
 

@@ -5,7 +5,7 @@
 // answers file), shows the changes without printing secrets, and writes with a .env.bak-<date> copy.
 
 import { randomBytes } from "node:crypto";
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 
@@ -263,9 +263,12 @@ export async function writeChanges(service, values, { args, ask, close, secretKe
 	if (!service.isNew) {
 		const backup = `${service.env}.bak-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}`;
 		copyFileSync(service.env, backup);
+		chmodSync(backup, 0o600);
 		console.log(`previous version: ${path.basename(backup)}`);
 	}
 	writeFileSync(service.env, next, { mode: 0o600 });
+	// the mode above only applies to a new file
+	chmodSync(service.env, 0o600);
 	console.log(`written: ${where}`);
 	return true;
 }

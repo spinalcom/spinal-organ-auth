@@ -104,7 +104,9 @@ function setEnvValue(key, value, filePath = envFilePath) {
   }
 
   const newline = content.includes('\r\n') ? '\r\n' : '\n';
-  fs.writeFileSync(filePath, envVars.join(newline));
+  fs.writeFileSync(filePath, envVars.join(newline), { mode: 0o600 });
+  // the mode above only applies to a new file
+  fs.chmodSync(filePath, 0o600);
 }
 
 // examples

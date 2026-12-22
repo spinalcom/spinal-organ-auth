@@ -21,11 +21,11 @@ function externalLogin(server) {
     <section class="auth-card authorize-card">
       <img class="auth-logo" src="../assets/logo.svg" alt="SpinalCom" />
       <div class="auth-copy"><h1>{{ t("Authorization") }}</h1><p>{{ t("Sign in to authorize access to your account.") }}</p></div>
-      <div v-if="route.query.error" class="auth-error">{{ route.query.account_locked === 'true' ? t("This account is temporarily locked.") : t("Incorrect credentials.") }}</div>
+      <div v-if="route.query.error" class="auth-error">{{ t("Incorrect credentials, or account temporarily locked after too many attempts.") }}</div>
       <button v-for="server in servers.filter((item) => item.type !== 'INTERNAL_SERVER')" :key="server.id" class="button external-button" @click="externalLogin(server)">{{ t("Continue with {server}", { server: server.name }) }}</button>
       <div v-if="servers.some((item) => item.type !== 'INTERNAL_SERVER')" class="auth-divider"><span>{{ t("or") }}</span></div>
       <form method="post" action="/oauth/authorize">
-        <input v-for="(value, key) in route.query" v-show="!['username', 'password', 'error', 'account_locked'].includes(key)" :key="key" type="hidden" :name="key" :value="value" />
+        <input v-for="(value, key) in route.query" v-show="!['username', 'password', 'error'].includes(key)" :key="key" type="hidden" :name="key" :value="value" />
         <label class="form-field"><span>{{ t("Username") }}</span><input name="username" :value="route.query.username" autocomplete="username" required /></label>
         <label class="form-field password-field"><span>{{ t("Password") }}</span><input name="password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" required /><button type="button" @click="showPassword = !showPassword">{{ t("Show") }}</button></label>
         <button class="button primary auth-submit">{{ t("Authorize") }}</button>

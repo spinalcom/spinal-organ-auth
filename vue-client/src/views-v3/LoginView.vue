@@ -41,9 +41,8 @@ async function login() {
       passwordChange.value = true;
       error.value = t("Your password is temporary: choose a new password to sign in.");
     } else if (code === "ACCOUNT_BLOCKED") error.value = t("This account is blocked. Contact an administrator.");
-    else if (status === 423) error.value = t("This account is temporarily locked. Please try again later.");
     else if (status === 400 && code) error.value = t(code);
-    else error.value = t("Incorrect username and/or password.");
+    else error.value = t("Incorrect username and/or password, or account temporarily locked after too many attempts.");
   }
   finally { loading.value = false; }
 }

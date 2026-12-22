@@ -96,15 +96,13 @@ async function loginWithLocal(req: express.Request, res: express.Response) {
 		return await sendResponseToClientUrl(res, platform, platform.url, userToken, undefined, binding.secret);
 	} catch (error) {
 		console.error(error);
-		const accountLocked = error?.status === HttpStatusCode.LOCKED || error?.message === "ACCOUNT_LOCKED";
 		const clientUrl = (req as any).session?.loginClientUrl;
-		res.redirect(buildLocalLoginFailureUrl(platformId, req.body?.userName, accountLocked, clientUrl));
+		res.redirect(buildLocalLoginFailureUrl(platformId, req.body?.userName, clientUrl));
 	}
 }
 
-export function buildLocalLoginFailureUrl(platformId: string, userName?: unknown, accountLocked: boolean = false, clientUrl?: unknown): string {
+export function buildLocalLoginFailureUrl(platformId: string, userName?: unknown, clientUrl?: unknown): string {
 	const query = new URLSearchParams({ error: "true" });
-	if (accountLocked) query.set("account_locked", "true");
 	if (typeof userName === "string" && userName.length > 0) query.set("userName", userName);
 	if (typeof clientUrl === "string" && clientUrl.length > 0) query.set("clientUrl", clientUrl);
 

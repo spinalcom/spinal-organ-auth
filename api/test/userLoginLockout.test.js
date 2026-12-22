@@ -62,12 +62,9 @@ describe("UserService login lockout", () => {
         assert.ok(user.info.lockedUntil.get() > Date.now());
     });
 
-    it("reports an active lock only when the submitted password is valid", async () => {
+    it("answers the same to a good and a bad password while locked, so that guessing gives nothing", async () => {
         assert.equal(await service.getUserByCredentials("alice", "wrong", false, true, true), null);
-        await assert.rejects(
-            () => service.getUserByCredentials("alice", "Correct#Password1", false, true, true),
-            (error) => error.message === "ACCOUNT_LOCKED" && error.status === 423,
-        );
+        assert.equal(await service.getUserByCredentials("alice", "Correct#Password1", false, true, true), null);
     });
 
     it("allows login and resets counters after the lock expires", async () => {

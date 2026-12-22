@@ -29,10 +29,7 @@
 
             errorMessage() {
                 if (this.initializationError) return this.initializationError;
-                if (this.queries.account_locked === "true") {
-                    return "Ce compte est temporairement verrouillé. Réessayez plus tard.";
-                }
-                return this.queries.error_description || "Identifiant ou mot de passe incorrect.";
+                return this.queries.error_description || "Identifiant ou mot de passe incorrect, ou compte temporairement verrouillé après trop de tentatives.";
             },
         },
 

@@ -22,7 +22,6 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 import express = require("express");
-import fileUpload = require("express-fileupload");
 import cors = require("cors");
 import morgan = require("morgan");
 import passport = require("passport");
@@ -45,6 +44,7 @@ import { auditContextMiddleware } from "./routes/logs/auditContext";
 import { buildApiErrorResponse, getErrorStatus } from "./utilities/apiErrorResponse";
 import { OperationError } from "./utilities/operation-error";
 import { getAuthCookieOptions } from "./security/authCookie";
+import { limitedFileUpload } from "./security/fileUploadLimits";
 import { derivePlatformEndpoints } from "./routes/platform/platformPayloadValidation";
 
 // const jsonFile = require("../build/swagger.json");
@@ -64,7 +64,7 @@ function Server(): express.Express {
 
 	// enable files upload
 	app.use(auditContextMiddleware);
-	app.use(fileUpload({ createParentPath: true }));
+	app.use(limitedFileUpload());
 	app.use(morgan("tiny"));
 	const allowedOrigins = getCorsAllowedOrigins();
 	app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : "*", credentials: true }));

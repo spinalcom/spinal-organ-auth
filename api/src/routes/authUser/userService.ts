@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { randomBytes } from "crypto";
 import { BROWSER_BINDING_CLAIM } from "../../security/browserBinding";
 import { USER_LIST, AUTH_SERVICE_USER_RELATION_NAME, USER_TYPE, AUTH_SERVICE_RELATION_TYPE_PTR_LST, AUTH_SERVICE_USER_PROFILE_RELATION_NAME, PLATFORM_TYPE, AUTH_SERVICE_LOG_RELATION_NAME, EVENTS_NAMES, EVENTS_REQUEST_NAMES, USER_LOG_CATEGORY_NAME, ADMIN_LOG_CATEGORY_NAME, AUTH_ADMIN_NAME, SCOPES } from "../../constant";
 import { SpinalContext, SpinalNode } from "spinal-env-viewer-graph-service";
@@ -42,6 +43,9 @@ import { validateUserCreationPayload, validateUserUpdatePayload } from "./userPa
 import { generateInitialPassword } from "../../security/generatedCredentials";
 import { applyAuthAdminPassword, AUTH_ADMIN_INITIAL_PASSWORD_FILE, writeInitialAuthAdminPassword } from "../../security/authAdminPassword";
 import { requirePlatformProfile } from "../../security/platformProfileAccess";
+
+// compared when the user does not exist, so that the answer takes the same time as for a known one
+const UNKNOWN_USER_PASSWORD_HASH: Promise<string> = bcrypt.hash(randomBytes(32).toString("base64"), 10);
 
 type ValidatedUserCreationParams = IUserCreationParams & { password: string; mustChangePassword: boolean };
 
@@ -132,28 +136,31 @@ export class UserService {
 		return context.addChildInContext(userNode, AUTH_SERVICE_USER_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context);
 	}
 
-	public async getUserByCredentials(userName: string, password: string, isAuthAdmin: boolean = false, trackLoginFailures: boolean = false, reportLockedAccount: boolean = false): Promise<SpinalNode | null> {
+	public async getUserByCredentials(userName: string, password: string, isAuthAdmin: boolean = false, trackLoginFailures: boolean = false, reportBlockedAccount: boolean = false): Promise<SpinalNode | null> {
 		const user = await this._findUserByUserName(userName, isAuthAdmin);
 
-		if (!user) return null;
-
-		const valid = await bcrypt.compare(password, user.info.password.get());
-		// a blocked account opens no session; it is only named to the one who knows its password
-		if (this._isBlocked(user)) {
-			if (valid && reportLockedAccount) throw new OperationError("ACCOUNT_BLOCKED", HttpStatusCode.FORBIDDEN);
+		if (!user) {
+			await bcrypt.compare(String(password ?? ""), await UNKNOWN_USER_PASSWORD_HASH);
 			return null;
 		}
-		if (!trackLoginFailures) return valid ? user : null;
+
+		const valid = await bcrypt.compare(password, user.info.password.get());
+		const blocked = this._isBlocked(user);
+		if (!trackLoginFailures) return valid && !blocked ? user : null;
 
 		const now = Date.now();
 		const loginAttemptState = normalizeLoginAttemptState(this._getLoginAttemptState(user), now);
-		if (loginAttemptState.lockedUntil > now) {
-			if (valid && reportLockedAccount) throw new OperationError("ACCOUNT_LOCKED", HttpStatusCode.LOCKED);
-			return null;
-		}
+		// same answer to a good and a bad password: a lock told apart would confirm the good one
+		if (loginAttemptState.lockedUntil > now) return null;
 
 		if (!valid) {
 			this._setLoginAttemptState(user, registerFailedLogin(loginAttemptState, getLoginSecurityConfig(), now));
+			return null;
+		}
+
+		// a blocked account opens no session; it is only named to the one who knows its password
+		if (blocked) {
+			if (reportBlockedAccount) throw new OperationError("ACCOUNT_BLOCKED", HttpStatusCode.FORBIDDEN);
 			return null;
 		}
 
@@ -334,6 +341,8 @@ export class UserService {
 
 		if (!userFound) throw new OperationError("ERROR_PASSWORD", HttpStatusCode.FORBIDDEN);
 
+		if (!itsComeFromAuthAdmin && requestBody.newPassword === requestBody.userLastPassword) throw new OperationError("PASSWORD_REUSED", HttpStatusCode.BAD_REQUEST);
+
 		const newPassword = await bcrypt.hash(requestBody.newPassword, 10);
 		userFound.info.password.set(newPassword);
 		this._resetLoginAttemptState(userFound);
@@ -432,13 +441,15 @@ export class UserService {
 			throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
 		}
 
-		const valid = await bcrypt.compare(requestBody.oldPassword, user.info.password.get());
+		// counted like a login: the lockout also protects this comparison
+		const valid = await this.getUserByCredentials(requestBody.userName, requestBody.oldPassword, true, true);
 
 		if (!valid) {
 			await LogsService.getInstance().createLog(user, ADMIN_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_NOT_VALID, "invalid old password");
 			throw new OperationError("ERROR_PASSWORD", HttpStatusCode.FORBIDDEN);
 		}
 
+		if (requestBody.newPassword === requestBody.oldPassword) throw new OperationError("PASSWORD_REUSED", HttpStatusCode.BAD_REQUEST);
 		if (user.info.userName?.get() === AUTH_ADMIN_NAME) await applyAuthAdminPassword(user, requestBody.newPassword);
 		else await this._setAdminPassword(user, requestBody.newPassword, requestBody.oldPassword);
 		await TokensService.getInstance().revokeUserTokens(user.getId().get());
