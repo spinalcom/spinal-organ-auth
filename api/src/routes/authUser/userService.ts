@@ -226,14 +226,15 @@ export class UserService {
 			throw new OperationError("NOT_FOUND", HttpStatusCode.NOT_FOUND);
 		}
 
-		const { userName, id } = user.info.get();
+		const { userName } = user.info.get();
 
 		if (userName === AUTH_ADMIN_NAME) {
 			await LogsService.getInstance().createLog(user, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_NOT_VALID, "modify this user with a username that is not authorized");
 			throw new OperationError("UNAUTHORIZED ROLE", HttpStatusCode.FORBIDDEN);
 		}
 
-		if (id !== userId && userName === requestBody.userName) {
+		const duplicateUserName = requestBody.userName && requestBody.userName !== userName && users.some((candidate) => candidate.getId().get() !== userId && candidate.info.userName?.get() === requestBody.userName);
+		if (duplicateUserName) {
 			await LogsService.getInstance().createLog(user, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.EDIT, EVENTS_REQUEST_NAMES.EDIT_NOT_VALID, "modify this user with a username that already exists");
 			throw new OperationError("USERNAME_IS_ALREADY_USED", HttpStatusCode.FORBIDDEN);
 		}
@@ -407,7 +408,7 @@ export class UserService {
 		const users = await context.getChildren(AUTH_SERVICE_USER_RELATION_NAME);
 		if (!userId) return users;
 
-		return users.filter((user) => user.info.username?.get() === userId || user.getId().get() === userId);
+		return users.filter((user) => user.info.userName?.get() === userId || user.getId().get() === userId);
 	}
 
 	private async _getUserPlatforms(user: SpinalNode): Promise<{ platform: SpinalNode | undefined; profile: SpinalNode }[]> {
