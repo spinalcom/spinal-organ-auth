@@ -305,6 +305,7 @@ const models: TsoaRoute.Models = {
         "properties": {
             "userName": {"dataType":"string","required":true},
             "password": {"dataType":"string","required":true},
+            "browserBinding": {"dataType":"string"},
         },
         "additionalProperties": false,
     },
@@ -314,6 +315,7 @@ const models: TsoaRoute.Models = {
         "properties": {
             "userName": {"dataType":"string","required":true},
             "password": {"dataType":"string","required":true},
+            "browserBinding": {"dataType":"string"},
             "newPassword": {"dataType":"string"},
         },
         "additionalProperties": false,

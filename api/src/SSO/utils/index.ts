@@ -9,6 +9,7 @@ import { TokensService } from "../../routes/tokens/tokenService";
 import { ISSOUser } from "../interfaces/ISSOUser";
 import loginService from "../../routes/loginServer/loginServerService";
 import { setAuthCookie } from "../../security/authCookie";
+import { BROWSER_BINDING_CLAIM } from "../../security/browserBinding";
 
 export async function sendResponseToClientUrl(res: express.Response, url: string, token: string, apiUrl: string, expirationInSeconds?: number) {
 	const cookieName = await PlatformService.getInstance().getPlatformCookieName(apiUrl);
@@ -16,7 +17,7 @@ export async function sendResponseToClientUrl(res: express.Response, url: string
 	return res.redirect(url);
 }
 
-export async function convertSSOData(userData: ISSOUser, platform: IPlatform) {
+export async function convertSSOData(userData: ISSOUser, platform: IPlatform, browserBinding?: string) {
 	// const profileId = Array.isArray(userData.groups) ? userData.groups[0] : userData.groups;
 	const profileId = _getUserProfile(userData.groups, userData.profileClassifyByPriority);
 
@@ -25,7 +26,7 @@ export async function convertSSOData(userData: ISSOUser, platform: IPlatform) {
 
 	if (!userProfile) throw new Error(`No profil found for ${profileId}`);
 
-	const tokenData = _getTokenData(platform.id, userData, userProfile);
+	const tokenData = { ..._getTokenData(platform.id, userData, userProfile), ...(browserBinding && { [BROWSER_BINDING_CLAIM]: browserBinding }) };
 	const plateformList = await getPlatformLinkedToServer(userData.issuer, profileId); // get from platform service possible platform list for this user profile
 
 	const tokenNode = await TokensService.getInstance().createSSOToken(tokenData, plateformList);

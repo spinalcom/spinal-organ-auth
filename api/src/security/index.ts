@@ -30,7 +30,9 @@ import { UserService } from "../routes/authUser/userService";
 import { SCOPES } from "../constant";
 import { InsufficientScopeError, Token } from "@node-oauth/oauth2-server";
 import { getCorsAllowedOrigins } from "../config";
-import { getAuthCookie } from "./authCookie";
+import { AUTH_COOKIE_NAME, getAuthCookie, getAuthCookies } from "./authCookie";
+import { browserBindingCookieName, findBrowserBindingSecret, getTokenBrowserBinding } from "./browserBinding";
+import * as jwt from "jsonwebtoken";
 import { setAuditActorFromToken } from "../routes/logs/auditContext";
 
 export async function expressAuthentication(request: express.Request, securityName: string, scopes?: string[]): Promise<any> {
@@ -72,6 +74,11 @@ export async function expressAuthentication(request: express.Request, securityNa
 }
 
 export function getToken(request: express.Request): string {
+	const token = readRequestToken(request);
+	return token && isUsableFromRequest(request, token) ? token : undefined;
+}
+
+function readRequestToken(request: express.Request): string | undefined {
 	const header = request.headers.authorization || request.headers.Authorization;
 
 	if (header) {
@@ -87,6 +94,19 @@ export function getToken(request: express.Request): string {
 	if (origin && !isTrustedCookieOrigin(request, origin)) return undefined;
 
 	return getAuthCookie(request.headers.cookie);
+}
+
+/**
+ * A session of Auth itself (authAdmin, an administrator, a user signed in to Auth) opened by a
+ * browser is only accepted from that browser: with the cookie of its binding secret. The tokens
+ * of a platform are checked by the API BOS, which calls Auth with them from the server.
+ */
+export function isUsableFromRequest(request: express.Request, token: string): boolean {
+	const binding = getTokenBrowserBinding(token);
+	if (!binding) return true;
+	const payload: any = jwt.decode(token);
+	if (payload?.platformId && !payload?.isAuthAdmin) return true;
+	return Boolean(findBrowserBindingSecret(binding, getAuthCookies(request.headers.cookie, browserBindingCookieName(AUTH_COOKIE_NAME))));
 }
 
 function isTrustedCookieOrigin(request: express.Request, origin: string): boolean {

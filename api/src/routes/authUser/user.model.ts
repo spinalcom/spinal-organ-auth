@@ -111,6 +111,8 @@ export interface IAuthAdminUpdateParams {
 export interface IUserLoginParams {
 	userName: string;
 	password: string;
+	/** sent by a platform (API BOS) opening a browser session: the SHA-256 (base64url) of the browser's binding secret */
+	browserBinding?: string;
 }
 
 export interface IAuthAdminLoginParams extends IUserLoginParams {

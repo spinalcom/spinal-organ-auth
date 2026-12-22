@@ -8,6 +8,7 @@ import * as path from "path";
 import { UserService } from "./routes/authUser/userService";
 import { sendResponseToClientUrl } from "./utilities/formatResponseHtml";
 import { URLSearchParams } from "url";
+import { createBrowserBinding } from "./security/browserBinding";
 
 export async function redirectToLoginPage(req: express.Request, res: express.Response) {
 	try {
@@ -90,8 +91,9 @@ async function loginWithLocal(req: express.Request, res: express.Response) {
 
 		const body = req.body;
 
-		const userToken = await UserService.getInstance().login(body, platform.id);
-		return await sendResponseToClientUrl(res, platform, platform.url, userToken);
+		const binding = createBrowserBinding();
+		const userToken = await UserService.getInstance().login(body, platform.id, binding.hash);
+		return await sendResponseToClientUrl(res, platform, platform.url, userToken, undefined, binding.secret);
 	} catch (error) {
 		console.error(error);
 		const accountLocked = error?.status === HttpStatusCode.LOCKED || error?.message === "ACCOUNT_LOCKED";

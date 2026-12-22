@@ -978,6 +978,10 @@
 					},
 					"password": {
 						"type": "string"
+					},
+					"browserBinding": {
+						"type": "string",
+						"description": "sent by a platform (API BOS) opening a browser session: the SHA-256 (base64url) of the browser's binding secret"
 					}
 				},
 				"required": [
@@ -994,6 +998,10 @@
 					},
 					"password": {
 						"type": "string"
+					},
+					"browserBinding": {
+						"type": "string",
+						"description": "sent by a platform (API BOS) opening a browser session: the SHA-256 (base64url) of the browser's binding secret"
 					},
 					"newPassword": {
 						"type": "string",

@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { BROWSER_BINDING_CLAIM } from "../../security/browserBinding";
 import { USER_LIST, AUTH_SERVICE_USER_RELATION_NAME, USER_TYPE, AUTH_SERVICE_RELATION_TYPE_PTR_LST, AUTH_SERVICE_USER_PROFILE_RELATION_NAME, PLATFORM_TYPE, AUTH_SERVICE_LOG_RELATION_NAME, EVENTS_NAMES, EVENTS_REQUEST_NAMES, USER_LOG_CATEGORY_NAME, ADMIN_LOG_CATEGORY_NAME, AUTH_ADMIN_NAME, SCOPES } from "../../constant";
 import { SpinalContext, SpinalNode } from "spinal-env-viewer-graph-service";
 import { OperationError } from "../../utilities/operation-error";
@@ -160,7 +161,8 @@ export class UserService {
 		return user;
 	}
 
-	public async login(userLoginParams: IUserLoginParams, platformId?: string): Promise<IUserToken> {
+	/** browserBinding: the hash of the secret kept by the browser the session is opened for */
+	public async login(userLoginParams: IUserLoginParams, platformId?: string, browserBinding?: string): Promise<IUserToken> {
 		const user = await this.getUserByCredentials(userLoginParams.userName, userLoginParams.password, false, true, true);
 
 		if (!user) {
@@ -171,7 +173,7 @@ export class UserService {
 		const mustChangePassword = Boolean(user.info?.mustChangePassword?.get?.());
 		const scopes = mustChangePassword ? getPasswordChangeScopes() : this.getEffectiveUserScopes(user);
 		const platformList = requirePlatformProfile(await this.getUserPlatformList(user, platformId), platformId);
-		const tokenData = await this._generateTokenData(platformList, user, platformId || "");
+		const tokenData = { ...(await this._generateTokenData(platformList, user, platformId || "")), ...(browserBinding && { [BROWSER_BINDING_CLAIM]: browserBinding }) };
 
 		const tokenNode = await TokensService.getInstance().createToken(user, tokenData, platformList, "user", scopes);
 
@@ -179,7 +181,7 @@ export class UserService {
 		return this._getUserTokenResponse(tokenNode, user, platformList);
 	}
 
-	public async loginAuthAdmin(userLoginParams: IAuthAdminLoginParams): Promise<IUserToken> {
+	public async loginAuthAdmin(userLoginParams: IAuthAdminLoginParams, browserBinding?: string): Promise<IUserToken> {
 		const user = await this.getUserByCredentials(userLoginParams.userName, userLoginParams.password, true, true, true);
 
 		if (!user) {
@@ -195,7 +197,7 @@ export class UserService {
 
 		const scopes = [SCOPES.authAdmin];
 		const { password, failedLoginAttempts, lockedUntil, ...userInfo } = user.info?.get() || {};
-		const tokenData = { userId: user.getId().get(), ...userInfo, isAuthAdmin: true };
+		const tokenData = { userId: user.getId().get(), ...userInfo, isAuthAdmin: true, ...(browserBinding && { [BROWSER_BINDING_CLAIM]: browserBinding }) };
 		const tokenNode = await TokensService.getInstance().createToken(user, tokenData, [], "user", scopes);
 		await LogsService.getInstance().createLog(user, ADMIN_LOG_CATEGORY_NAME, EVENTS_NAMES.CONNECTION, EVENTS_REQUEST_NAMES.CONNECTION_VALID, " Connection Valid");
 

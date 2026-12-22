@@ -96,9 +96,12 @@ describe("authentication cookie", () => {
 
         calls.length = 0;
         clearAuthCookie(response);
-        assert.deepEqual(calls.map(([kind, , options]) => [kind, options.domain]), [
-            ["clear", "spinalcom.com"],
-            ["clear", undefined],
+        // the session cookie, then its binding cookie: each with the domain, then without
+        assert.deepEqual(calls.map(([kind, name, options]) => [kind, name, options.domain]), [
+            ["clear", AUTH_COOKIE_NAME, "spinalcom.com"],
+            ["clear", AUTH_COOKIE_NAME, undefined],
+            ["clear", `${AUTH_COOKIE_NAME}_bnd`, "spinalcom.com"],
+            ["clear", `${AUTH_COOKIE_NAME}_bnd`, undefined],
         ]);
 
         // without a domain, only the cookie of the host exists

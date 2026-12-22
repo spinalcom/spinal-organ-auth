@@ -3,6 +3,7 @@ import spinalPassportSaml from ".";
 import { HttpStatusCode } from "../../utilities/http-status-code";
 import { sendResponseToClientUrl } from "../../utilities/formatResponseHtml";
 import { convertSSOData } from "../utils";
+import { createBrowserBinding } from "../../security/browserBinding";
 
 // Errors the user can act on; anything else is answered with a generic message.
 const SAML_ERRORS: { [code: string]: string } = {
@@ -44,9 +45,10 @@ export function RegisterSamlRoutes(app: express.Application) {
 			}
 
 			try {
-				const resData: any = await convertSSOData(data.user, data.platform);
+				const binding = createBrowserBinding();
+				const resData: any = await convertSSOData(data.user, data.platform, binding.hash);
 				res.status(HttpStatusCode.OK);
-				return await sendResponseToClientUrl(res, data.platform, data.platform.url, resData, data.clientUrl);
+				return await sendResponseToClientUrl(res, data.platform, data.platform.url, resData, data.clientUrl, binding.secret);
 			} catch (error: Error | any) {
 				const query = new URLSearchParams({ error: "true", error_description: error?.message || "SAML authentication failed." });
 				return res.redirect(`/login/${encodeURIComponent(data.platform.clientId || data.platform.id)}?${query.toString()}`);

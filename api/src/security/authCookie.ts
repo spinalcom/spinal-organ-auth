@@ -1,4 +1,5 @@
 import * as express from "express";
+import { browserBindingCookieName } from "./browserBinding";
 
 const COOKIE_NAME_PATTERN = /^[A-Za-z0-9_-]+$/;
 
@@ -47,16 +48,26 @@ function clearHostOnlyAuthCookie(response: express.Response, cookieName: string)
 	if (domain) response.clearCookie(cookieName, options);
 }
 
-export function setAuthCookie(response: express.Response, token: string, expirationInSeconds?: number, cookieName = AUTH_COOKIE_NAME): void {
+/**
+ * Sets the session cookie and, for a token bound to this browser, the cookie of its binding secret,
+ * with the same options and lifetime.
+ */
+export function setAuthCookie(response: express.Response, token: string, expirationInSeconds?: number, cookieName = AUTH_COOKIE_NAME, bindingSecret?: string): void {
 	if (!COOKIE_NAME_PATTERN.test(cookieName)) throw new Error("INVALID_AUTH_COOKIE_NAME");
 	clearHostOnlyAuthCookie(response, cookieName);
 	response.cookie(cookieName, token, getAuthCookieOptions(expirationInSeconds));
+	if (bindingSecret) {
+		clearHostOnlyAuthCookie(response, browserBindingCookieName(cookieName));
+		response.cookie(browserBindingCookieName(cookieName), bindingSecret, getAuthCookieOptions(expirationInSeconds));
+	}
 }
 
 export function clearAuthCookie(response: express.Response, cookieName = AUTH_COOKIE_NAME): void {
 	const { maxAge, ...options } = getAuthCookieOptions();
-	response.clearCookie(cookieName, options);
-	clearHostOnlyAuthCookie(response, cookieName);
+	for (const name of [cookieName, browserBindingCookieName(cookieName)]) {
+		response.clearCookie(name, options);
+		clearHostOnlyAuthCookie(response, name);
+	}
 }
 
 /**
@@ -64,16 +75,21 @@ export function clearAuthCookie(response: express.Response, cookieName = AUTH_CO
  * cookies and sends the former one (without domain) first: it must not hide the current one.
  */
 export function getAuthCookie(cookieHeader?: string, cookieName = AUTH_COOKIE_NAME): string | undefined {
-	if (!cookieHeader) return undefined;
-	let value: string | undefined;
-	for (const entry of cookieHeader.split(";")) {
+	const values = getAuthCookies(cookieHeader, cookieName);
+	return values[values.length - 1];
+}
+
+/** every value sent under this name, oldest first */
+export function getAuthCookies(cookieHeader?: string, cookieName = AUTH_COOKIE_NAME): string[] {
+	const values: string[] = [];
+	for (const entry of (cookieHeader || "").split(";")) {
 		const index = entry.indexOf("=");
 		if (index === -1 || entry.slice(0, index).trim() !== cookieName) continue;
 		try {
-			value = decodeURIComponent(entry.slice(index + 1).trim());
+			values.push(decodeURIComponent(entry.slice(index + 1).trim()));
 		} catch (_error) {
 			// a malformed value is ignored
 		}
 	}
-	return value;
+	return values;
 }

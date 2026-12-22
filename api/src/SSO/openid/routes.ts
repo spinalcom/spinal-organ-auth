@@ -2,6 +2,7 @@ import * as express from "express";
 import { spinalPassportOpenId } from ".";
 import { HttpStatusCode } from "../../utilities/http-status-code";
 import { convertSSOData } from "../utils";
+import { createBrowserBinding } from "../../security/browserBinding";
 import { sendResponseToClientUrl } from "../../utilities/formatResponseHtml";
 
 export function RegisterOpenIdRoutes(app: express.Application) {
@@ -29,10 +30,11 @@ export function RegisterOpenIdRoutes(app: express.Application) {
 				try {
 					if (err) throw err;
 
-					const resData: any = await convertSSOData(userinfo as any, platform as any);
+					const binding = createBrowserBinding();
+					const resData: any = await convertSSOData(userinfo as any, platform as any, binding.hash);
 
 					res.status(HttpStatusCode.OK);
-					return await sendResponseToClientUrl(res, platform as any, (platform as any).url, resData);
+					return await sendResponseToClientUrl(res, platform as any, (platform as any).url, resData, undefined, binding.secret);
 				} catch (error: any) {
 					return res.status(HttpStatusCode.MOVED_PERMANENTLY).redirect(`/login/${(platform as any).id as string}?error=true&error_description=${error.message}`);
 				}

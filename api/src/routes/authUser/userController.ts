@@ -31,6 +31,7 @@ import { TokensService } from "../tokens/tokenService";
 import { HttpStatusCode } from "../../utilities/http-status-code";
 import { SCOPES } from "../../constant";
 import { setAuthCookie } from "../../security/authCookie";
+import { createBrowserBinding, isBrowserBindingHash } from "../../security/browserBinding";
 
 @Tags("Users")
 @Route("users")
@@ -218,13 +219,19 @@ export class UsersController extends Controller {
 				platformId = platform.getId().get();
 			}
 
-			const userToken = await UserService.getInstance().login(requestBody, platformId);
+			if (requestBody.browserBinding !== undefined && (!platformToken || !isBrowserBindingHash(requestBody.browserBinding))) {
+				throw { status: HttpStatusCode.BAD_REQUEST, message: "INVALID_BROWSER_BINDING" };
+			}
 			if (platformToken) {
+				// a platform opening a browser session gives the binding of that browser
+				const userToken = await UserService.getInstance().login(requestBody, platformId, requestBody.browserBinding);
 				this.setStatus(HttpStatusCode.OK);
 				return userToken;
 			}
 
-			setAuthCookie(request.res as any, userToken.token, userToken.expieredToken);
+			const binding = createBrowserBinding();
+			const userToken = await UserService.getInstance().login(requestBody, platformId, binding.hash);
+			setAuthCookie(request.res as any, userToken.token, userToken.expieredToken, undefined, binding.secret);
 			this.setStatus(HttpStatusCode.OK);
 			return this._formatSession(userToken);
 		} catch (error: any) {
@@ -237,8 +244,9 @@ export class UsersController extends Controller {
 	@Post("/loginAuthAdmin")
 	public async loginAuthAdmin(@Body() requestBody: IAuthAdminLoginParams, @Request() request: express.Request): Promise<IUserSession | { error: string }> {
 		try {
-			const userToken = await UserService.getInstance().loginAuthAdmin(requestBody);
-			setAuthCookie(request.res as any, userToken.token, userToken.expieredToken);
+			const binding = createBrowserBinding();
+			const userToken = await UserService.getInstance().loginAuthAdmin(requestBody, binding.hash);
+			setAuthCookie(request.res as any, userToken.token, userToken.expieredToken, undefined, binding.secret);
 			this.setStatus(HttpStatusCode.OK);
 			return this._formatSession(userToken);
 		} catch (error: any) {
