@@ -1,6 +1,6 @@
 import { HttpStatusCode } from "../../utilities/http-status-code";
 import { OperationError } from "../../utilities/operation-error";
-import { IPlatformCreateRequest, IPlatformUpdateParams } from "./platform.model";
+import { DEFAULT_PLATFORM_TYPE, IPlatformCreateRequest, IPlatformUpdateParams, PlatformType } from "./platform.model";
 
 const NAME_MAX_LENGTH = 128;
 const CREDENTIAL_MAX_LENGTH = 512;
@@ -9,8 +9,8 @@ const TEXT_MAX_LENGTH = 2000;
 const LIST_MAX_LENGTH = 100;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 const GRANT_TYPES = new Set(["client_credentials", "password", "refresh_token", "authorization_code"]);
-const CREATE_FIELDS = new Set(["name", "redirectUrl", "url", "vueClientUrl", "updateUrl", "address", "grant_types", "profileClassifyByPriority", "loginServerIds"]);
-const UPDATE_FIELDS = new Set(["name", "redirectUrl", "updateUrl", "vueClientUrl", "url", "address", "loginServerIds", "grant_types"]);
+const CREATE_FIELDS = new Set(["name", "redirectUrl", "url", "vueClientUrl", "updateUrl", "address", "grant_types", "profileClassifyByPriority", "loginServerIds", "platformType"]);
+const UPDATE_FIELDS = new Set(["name", "redirectUrl", "updateUrl", "vueClientUrl", "url", "address", "loginServerIds", "grant_types", "platformType"]);
 
 function invalid(message: string): never {
 	throw new OperationError(message, HttpStatusCode.BAD_REQUEST);
@@ -95,6 +95,11 @@ function normalizeOptionalStringList(value: unknown, error: string, allowEmpty: 
 	return result;
 }
 
+function normalizePlatformType(value: unknown): PlatformType {
+	if (value !== "BOS_CONFIG" && value !== "PAM") invalid("INVALID_PLATFORM_TYPE");
+	return value as PlatformType;
+}
+
 export function validatePlatformCreationPayload(value: IPlatformCreateRequest): IPlatformCreateRequest {
 	if (!value || typeof value !== "object" || Array.isArray(value)) invalid("INVALID_PLATFORM_PAYLOAD");
 	rejectUnknownFields(value as any, CREATE_FIELDS);
@@ -109,6 +114,7 @@ export function validatePlatformCreationPayload(value: IPlatformCreateRequest): 
 		grant_types: normalizeStringList(value.grant_types, "INVALID_GRANT_TYPES", GRANT_TYPES),
 		...(value.profileClassifyByPriority !== undefined && { profileClassifyByPriority: normalizeOptionalStringList(value.profileClassifyByPriority, "INVALID_PROFILE_PRIORITY") }),
 		...(value.loginServerIds !== undefined && { loginServerIds: normalizeOptionalStringList(value.loginServerIds, "INVALID_LOGIN_SERVER_IDS") }),
+		platformType: normalizePlatformType(value.platformType ?? DEFAULT_PLATFORM_TYPE),
 	};
 }
 
@@ -125,6 +131,7 @@ export function validatePlatformUpdatePayload(value: IPlatformUpdateParams): IPl
 		...(value.address !== undefined && { address: normalizeOptionalText(value.address, "INVALID_PLATFORM_ADDRESS") }),
 		...(value.loginServerIds !== undefined && { loginServerIds: normalizeOptionalStringList(value.loginServerIds, "INVALID_LOGIN_SERVER_IDS") }),
 		...(value.grant_types !== undefined && { grant_types: normalizeStringList(value.grant_types, "INVALID_GRANT_TYPES", GRANT_TYPES) }),
+		...(value.platformType !== undefined && { platformType: normalizePlatformType(value.platformType) }),
 	};
 	if (Object.keys(normalized).length === 0) invalid("EMPTY_PLATFORM_UPDATE");
 	return normalized;

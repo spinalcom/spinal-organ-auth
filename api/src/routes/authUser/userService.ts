@@ -180,8 +180,24 @@ export class UserService {
 		const mustChangePassword = Boolean(user.info?.mustChangePassword?.get?.());
 		const scopes = mustChangePassword ? getPasswordChangeScopes() : this.getEffectiveUserScopes(user);
 		const platformList = requirePlatformProfile(await this.getUserPlatformList(user, platformId), platformId);
-		const tokenData = { ...(await this._generateTokenData(platformList, user, platformId || "")), ...(browserBinding && { [BROWSER_BINDING_CLAIM]: browserBinding }) };
+		return this._openSession(user, platformList, platformId, scopes, browserBinding);
+	}
 
+	/**
+	 * Checks that a user already signed in to another platform may use this one too, and returns the
+	 * function that opens the session. No password is asked: the caller has checked the first session.
+	 */
+	public async preparePlatformSession(userId: string, platformId: string): Promise<(browserBinding: string) => Promise<IUserToken>> {
+		const user = (await this.getUserNodes()).find((node) => node.getId().get() === userId);
+		if (!user || this._isBlocked(user)) throw new OperationError("USER_SESSION_INVALID", HttpStatusCode.FORBIDDEN);
+		if (user.info?.mustChangePassword?.get?.()) throw new OperationError("PASSWORD_CHANGE_REQUIRED", HttpStatusCode.FORBIDDEN);
+
+		const platformList = requirePlatformProfile(await this.getUserPlatformList(user, platformId), platformId);
+		return (browserBinding) => this._openSession(user, platformList, platformId, this.getEffectiveUserScopes(user), browserBinding);
+	}
+
+	private async _openSession(user: SpinalNode, platformList: UserPlatformDetails[], platformId: string | undefined, scopes: string[], browserBinding?: string): Promise<IUserToken> {
+		const tokenData = { ...(await this._generateTokenData(platformList, user, platformId || "")), ...(browserBinding && { [BROWSER_BINDING_CLAIM]: browserBinding }) };
 		const tokenNode = await TokensService.getInstance().createToken(user, tokenData, platformList, "user", scopes);
 
 		await LogsService.getInstance().createLog(user, USER_LOG_CATEGORY_NAME, EVENTS_NAMES.CONNECTION, EVENTS_REQUEST_NAMES.LOGIN_VALID, EVENTS_REQUEST_NAMES.LOGIN_VALID);

@@ -27,7 +27,6 @@ import * as express from "express";
 import { IToken, IUserToken, IApplicationToken } from "./token.model";
 import { TokensService } from "./tokenService";
 import { HttpStatusCode } from "../../utilities/http-status-code";
-import { createRedirectToBosUrl } from "../../utilities/redirectToBos";
 import { SCOPES } from "../../constant";
 import { clearAuthCookie } from "../../security/authCookie";
 import { getToken } from "../../security";
@@ -158,21 +157,6 @@ export class TokensController extends Controller {
 			const verifiedToken = await TokensService.getInstance().verifyToken(requestBody.tokenParam, requestBody.platformId, requestBody.actor);
 			this.setStatus(HttpStatusCode.OK);
 			return verifiedToken;
-		} catch (error: any) {
-			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
-			return { error: error.message };
-		}
-	}
-
-	@Security("jwt", [SCOPES.authAdmin, SCOPES.tokensRedirectCreate])
-	@Post("/generate_redirect_url")
-	public async createRedirectToBosUrl(@Body() requestBody: { bosurl: string; bosApiUrl: string; token: string }): Promise<{ sessionId: string } | { error: string }> {
-		try {
-			const sessionId = await createRedirectToBosUrl(requestBody);
-			if (sessionId === null) throw new Error("Failed to create redirect URL");
-
-			this.setStatus(HttpStatusCode.OK);
-			return { sessionId };
 		} catch (error: any) {
 			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
 			return { error: error.message };

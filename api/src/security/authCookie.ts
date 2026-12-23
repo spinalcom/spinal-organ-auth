@@ -81,15 +81,20 @@ export function getAuthCookie(cookieHeader?: string, cookieName = AUTH_COOKIE_NA
 
 /** every value sent under this name, oldest first */
 export function getAuthCookies(cookieHeader?: string, cookieName = AUTH_COOKIE_NAME): string[] {
-	const values: string[] = [];
+	return getCookies(cookieHeader).filter(({ name }) => name === cookieName).map(({ value }) => value);
+}
+
+/** every cookie sent, oldest first */
+export function getCookies(cookieHeader?: string): { name: string; value: string }[] {
+	const cookies: { name: string; value: string }[] = [];
 	for (const entry of (cookieHeader || "").split(";")) {
 		const index = entry.indexOf("=");
-		if (index === -1 || entry.slice(0, index).trim() !== cookieName) continue;
+		if (index === -1) continue;
 		try {
-			values.push(decodeURIComponent(entry.slice(index + 1).trim()));
+			cookies.push({ name: entry.slice(0, index).trim(), value: decodeURIComponent(entry.slice(index + 1).trim()) });
 		} catch (_error) {
 			// a malformed value is ignored
 		}
 	}
-	return values;
+	return cookies;
 }

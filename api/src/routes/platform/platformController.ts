@@ -24,14 +24,21 @@
 
 import { Body, Controller, Delete, Get, Path, Post, Put, Request, Route, Security, SuccessResponse, Tags } from "tsoa";
 import type * as express from "express";
-import { BosRequestOperation, IPlatform, IPlatformCreateRequest, IPlatformCreationResult, IPlatformSecretRotationResult, IPlatformUpdateParams, IRegisterKeyObject, IPlatformLogs } from "./platform.model";
+import { BosRequestOperation, IBuildingOpeningRequest, IBuildingReadAuthorization, IPlatform, IPlatformCreateRequest, IPlatformCreationResult, IPlatformSecretRotationResult, IPlatformUpdateParams, IReadableBuilding, IRegisterKeyObject, IPlatformLogs } from "./platform.model";
 import { IUserProfile } from "./userProfile.model";
 import { IAppProfile } from "./appProfile.model";
 import { PlatformService } from "./platformServices";
+import { BuildingOpeningService } from "./buildingOpeningService";
 import { ProfileServices } from "./profileServices";
 import { HttpStatusCode } from "../../utilities/http-status-code";
 import { SCOPES } from "../../constant";
 import loginService from "../loginServer/loginServerService";
+
+/** the platform whose own token signs the request; undefined for a user, an application or an administrator */
+function callingPlatformId(request: express.Request): string | undefined {
+	const principal = (request as express.Request & { user?: { actor?: string; platformId?: string } }).user;
+	return principal?.actor === "platform" ? principal.platformId : undefined;
+}
 
 @Tags("Platforms")
 @Route("platforms")
@@ -229,6 +236,51 @@ export class PlatformsController extends Controller {
 		this.setHeader("Cache-Control", "no-store");
 		this.setStatus(valid ? HttpStatusCode.OK : HttpStatusCode.FORBIDDEN);
 		return { valid };
+	}
+
+	/** The buildings that the calling platform may read, when its type is PAM. */
+	@Security("jwt", [SCOPES.tokensVerify])
+	@Get("/buildings/readable")
+	public async getReadableBuildings(@Request() request: express.Request): Promise<IReadableBuilding[] | { error: string }> {
+		this.setHeader("Cache-Control", "no-store");
+		try {
+			const buildings = await PlatformService.getInstance().getReadableBuildings(callingPlatformId(request));
+			this.setStatus(HttpStatusCode.OK);
+			return buildings;
+		} catch (error: any) {
+			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
+			return { error: error.message };
+		}
+	}
+
+	/** A one-minute authorization to read the summary of a building from its own API. */
+	@Security("jwt", [SCOPES.tokensVerify])
+	@Post("/buildings/{buildingId}/authorization")
+	public async authorizeBuildingRead(@Request() request: express.Request, @Path() buildingId: string): Promise<IBuildingReadAuthorization | { error: string }> {
+		this.setHeader("Cache-Control", "no-store");
+		try {
+			const authorization = await PlatformService.getInstance().authorizeBuildingRead(callingPlatformId(request), buildingId);
+			this.setStatus(HttpStatusCode.OK);
+			return authorization;
+		} catch (error: any) {
+			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
+			return { error: error.message };
+		}
+	}
+
+	/** Prepares the opening of the portal of a building, for a user signed in to the calling PAM: GET /tokens/redirect/{id} */
+	@Security("jwt", [SCOPES.tokensVerify])
+	@Post("/buildings/{buildingId}/opening")
+	public async createBuildingOpening(@Request() request: express.Request, @Path() buildingId: string, @Body() body: IBuildingOpeningRequest): Promise<{ id: string } | { error: string }> {
+		this.setHeader("Cache-Control", "no-store");
+		try {
+			const id = await BuildingOpeningService.getInstance().create(callingPlatformId(request), buildingId, body);
+			this.setStatus(HttpStatusCode.OK);
+			return { id };
+		} catch (error: any) {
+			this.setStatus(error.status || HttpStatusCode.INTERNAL_SERVER_ERROR);
+			return { error: error.message };
+		}
 	}
 
 	@Security("jwt", [SCOPES.authAdmin, SCOPES.platformsDataUpdate])

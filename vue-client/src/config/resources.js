@@ -9,7 +9,8 @@ export const resources = {
     editRoute: "EditPlatform",
     searchPlaceholder: "Search platforms, clients…",
     columns: [
-      { key: "name", label: "Name" },
+      { key: "name", label: "Name", nowrap: true },
+      { key: "platformType", label: "Type", nowrap: true },
       { key: "clientId", label: "Client ID" },
       { key: "loginServers", label: "Servers", format: "count" },
       { key: "userProfiles", label: "User profiles", format: "count" },
@@ -24,6 +25,15 @@ export const resources = {
         type: "url",
         required: true,
         help: "Redirect and synchronization URLs are generated automatically."
+      },
+      {
+        key: "platformType",
+        label: "Platform type",
+        type: "select",
+        options: ["BOS_CONFIG", "PAM"],
+        defaultValue: "BOS_CONFIG",
+        required: true,
+        help: "BOS_CONFIG is a building. PAM can list the connected BOS_CONFIG platforms and read their address, area, floors and indicators."
       },
       {
         key: "grant_types",
@@ -42,7 +52,7 @@ export const resources = {
         required: true,
         wide: true,
         help: "The local server is linked by default. You can also select external servers."
-      },
+      }
     ]
   },
   users: {

@@ -489,6 +489,11 @@ const models: TsoaRoute.Models = {
         "enums": ["connected","not connected"],
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "PlatformType": {
+        "dataType": "refAlias",
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["BOS_CONFIG"]},{"dataType":"enum","enums":["PAM"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "IPlatformCreationResult": {
         "dataType": "refObject",
         "properties": {
@@ -510,6 +515,7 @@ const models: TsoaRoute.Models = {
             "userProfiles": {"dataType":"double"},
             "appProfiles": {"dataType":"double"},
             "loginServers": {"dataType":"double"},
+            "platformType": {"ref":"PlatformType"},
             "profileClassifyByPriority": {"dataType":"array","array":{"dataType":"string"}},
             "clientSecret": {"dataType":"string","required":true},
         },
@@ -528,6 +534,7 @@ const models: TsoaRoute.Models = {
             "grant_types": {"dataType":"union","subSchemas":[{"dataType":"string"},{"dataType":"array","array":{"dataType":"string"}}],"required":true},
             "profileClassifyByPriority": {"dataType":"array","array":{"dataType":"string"}},
             "loginServerIds": {"dataType":"array","array":{"dataType":"string"}},
+            "platformType": {"ref":"PlatformType"},
         },
         "additionalProperties": false,
     },
@@ -553,6 +560,7 @@ const models: TsoaRoute.Models = {
             "userProfiles": {"dataType":"double"},
             "appProfiles": {"dataType":"double"},
             "loginServers": {"dataType":"double"},
+            "platformType": {"ref":"PlatformType"},
             "profileClassifyByPriority": {"dataType":"array","array":{"dataType":"string"}},
         },
         "additionalProperties": false,
@@ -569,6 +577,7 @@ const models: TsoaRoute.Models = {
             "address": {"dataType":"string"},
             "loginServerIds": {"dataType":"array","array":{"dataType":"string"}},
             "grant_types": {"dataType":"array","array":{"dataType":"string"}},
+            "platformType": {"ref":"PlatformType"},
         },
         "additionalProperties": false,
     },
@@ -628,7 +637,37 @@ const models: TsoaRoute.Models = {
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "BosRequestOperation": {
         "dataType": "refAlias",
-        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["sync"]},{"dataType":"enum","enums":["login-config"]}],"validators":{}},
+        "type": {"dataType":"union","subSchemas":[{"dataType":"enum","enums":["sync"]},{"dataType":"enum","enums":["login-config"]},{"dataType":"enum","enums":["building-summary"]}],"validators":{}},
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "IReadableBuilding": {
+        "dataType": "refObject",
+        "properties": {
+            "id": {"dataType":"string","required":true},
+            "name": {"dataType":"string","required":true},
+            "apiUrl": {"dataType":"string","required":true},
+            "portalUrl": {"dataType":"string"},
+            "address": {"dataType":"string"},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "IBuildingReadAuthorization": {
+        "dataType": "refObject",
+        "properties": {
+            "authorization": {"dataType":"string","required":true},
+            "apiUrl": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "IBuildingOpeningRequest": {
+        "dataType": "refObject",
+        "properties": {
+            "token": {"dataType":"string","required":true},
+            "clientUrl": {"dataType":"string","required":true},
+        },
+        "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "IRegisterParams": {
@@ -2070,6 +2109,87 @@ export function RegisterRoutes(app: express.Router) {
             }
         });
         // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        app.get('/platforms/buildings/readable',
+            authenticateMiddleware([{"jwt":["tokens:verify"]}]),
+            ...(fetchMiddlewares<RequestHandler>(PlatformsController)),
+            ...(fetchMiddlewares<RequestHandler>(PlatformsController.prototype.getReadableBuildings)),
+
+            function PlatformsController_getReadableBuildings(request: any, response: any, next: any) {
+            const args = {
+                    request: {"in":"request","name":"request","required":true,"dataType":"object"},
+            };
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = getValidatedArgs(args, request, response);
+
+                const controller = new PlatformsController();
+
+
+              const promise = controller.getReadableBuildings.apply(controller, validatedArgs as any);
+              promiseHandler(controller, promise, response, undefined, next);
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        app.post('/platforms/buildings/:buildingId/authorization',
+            authenticateMiddleware([{"jwt":["tokens:verify"]}]),
+            ...(fetchMiddlewares<RequestHandler>(PlatformsController)),
+            ...(fetchMiddlewares<RequestHandler>(PlatformsController.prototype.authorizeBuildingRead)),
+
+            function PlatformsController_authorizeBuildingRead(request: any, response: any, next: any) {
+            const args = {
+                    request: {"in":"request","name":"request","required":true,"dataType":"object"},
+                    buildingId: {"in":"path","name":"buildingId","required":true,"dataType":"string"},
+            };
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = getValidatedArgs(args, request, response);
+
+                const controller = new PlatformsController();
+
+
+              const promise = controller.authorizeBuildingRead.apply(controller, validatedArgs as any);
+              promiseHandler(controller, promise, response, undefined, next);
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        app.post('/platforms/buildings/:buildingId/opening',
+            authenticateMiddleware([{"jwt":["tokens:verify"]}]),
+            ...(fetchMiddlewares<RequestHandler>(PlatformsController)),
+            ...(fetchMiddlewares<RequestHandler>(PlatformsController.prototype.createBuildingOpening)),
+
+            function PlatformsController_createBuildingOpening(request: any, response: any, next: any) {
+            const args = {
+                    request: {"in":"request","name":"request","required":true,"dataType":"object"},
+                    buildingId: {"in":"path","name":"buildingId","required":true,"dataType":"string"},
+                    body: {"in":"body","name":"body","required":true,"ref":"IBuildingOpeningRequest"},
+            };
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = getValidatedArgs(args, request, response);
+
+                const controller = new PlatformsController();
+
+
+              const promise = controller.createBuildingOpening.apply(controller, validatedArgs as any);
+              promiseHandler(controller, promise, response, undefined, next);
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
         app.post('/platforms/updatePlatformData/:platformId',
             authenticateMiddleware([{"jwt":["authAdmin","platforms:data:update"]}]),
             ...(fetchMiddlewares<RequestHandler>(PlatformsController)),
@@ -2373,32 +2493,6 @@ export function RegisterRoutes(app: express.Router) {
 
 
               const promise = controller.verifyToken.apply(controller, validatedArgs as any);
-              promiseHandler(controller, promise, response, undefined, next);
-            } catch (err) {
-                return next(err);
-            }
-        });
-        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-        app.post('/tokens/generate_redirect_url',
-            authenticateMiddleware([{"jwt":["authAdmin","tokens:redirect:create"]}]),
-            ...(fetchMiddlewares<RequestHandler>(TokensController)),
-            ...(fetchMiddlewares<RequestHandler>(TokensController.prototype.createRedirectToBosUrl)),
-
-            function TokensController_createRedirectToBosUrl(request: any, response: any, next: any) {
-            const args = {
-                    requestBody: {"in":"body","name":"requestBody","required":true,"dataType":"nestedObjectLiteral","nestedProperties":{"token":{"dataType":"string","required":true},"bosApiUrl":{"dataType":"string","required":true},"bosurl":{"dataType":"string","required":true}}},
-            };
-
-            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-
-            let validatedArgs: any[] = [];
-            try {
-                validatedArgs = getValidatedArgs(args, request, response);
-
-                const controller = new TokensController();
-
-
-              const promise = controller.createRedirectToBosUrl.apply(controller, validatedArgs as any);
               promiseHandler(controller, promise, response, undefined, next);
             } catch (err) {
                 return next(err);

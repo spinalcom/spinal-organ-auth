@@ -57,6 +57,8 @@ const translations = {
     "Authorization grant types": "Types d’autorisation",
     "Authentication servers": "Serveurs d’authentification",
     "The local server is linked by default. You can also select external servers.": "Le serveur local est lié par défaut. Vous pouvez aussi sélectionner des serveurs externes.",
+    "Platform type": "Type de plateforme",
+    "BOS_CONFIG is a building. PAM can list the connected BOS_CONFIG platforms and read their address, area, floors and indicators.": "BOS_CONFIG est un bâtiment. PAM peut lister les plateformes BOS_CONFIG connectées et lire leur adresse, leur surface, leurs étages et leurs indicateurs.",
     Users: "Utilisateurs",
     user: "utilisateur",
     "Search users, email addresses…": "Rechercher un utilisateur, un e-mail…",

@@ -49,7 +49,6 @@ export enum SCOPES {
 	tokensProfilesRead = "tokens:profiles:read",
 	tokensVerify = "tokens:verify",
 	tokensRevoke = "tokens:revoke",
-	tokensRedirectCreate = "tokens:redirect:create",
 	codesConsume = "codes:consume",
 	codesRead = "codes:read",
 	codesCreate = "codes:create",

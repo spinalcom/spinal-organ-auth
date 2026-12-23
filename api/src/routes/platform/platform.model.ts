@@ -87,6 +87,7 @@ export interface IPlatform {
 	userProfiles?: number;
 	appProfiles?: number;
 	loginServers?: number;
+	platformType?: PlatformType;
 	profileClassifyByPriority?: string[];
 	// authentication_method: CONNECTION_METHODS;
 	// authentication_info?: ISAMLAuthenticationInfo | IOAuthAuthenticationInfo | ILocalAuthenticationInfo;
@@ -102,6 +103,7 @@ export interface IPlatformCreateRequest {
 	grant_types: string | string[];
 	profileClassifyByPriority?: string[];
 	loginServerIds?: string[];
+	platformType?: PlatformType;
 }
 
 export interface IPlatformCreationResult extends IPlatform {
@@ -158,6 +160,7 @@ export interface IPlatformUpdateParams {
 	address?: string;
 	loginServerIds?: string[];
 	grant_types?: string[];
+	platformType?: PlatformType;
 }
 // export interface IRegisterParams {
 // 	platformCreationParms: IPlateformCreationParams;
@@ -186,6 +189,31 @@ export enum statusPlatform {
 	// "not registered" = "not registered",
 }
 
-export type BosRequestOperation = "sync" | "login-config";
+/** BOS_CONFIG: a building, the default; PAM: a building portfolio, which may list the BOS_CONFIG platforms and read their summary */
+export type PlatformType = "BOS_CONFIG" | "PAM";
+export const DEFAULT_PLATFORM_TYPE: PlatformType = "BOS_CONFIG";
+
+export type BosRequestOperation = "sync" | "login-config" | "building-summary";
+
+/** a building as shown to the platforms allowed to read them: no credential */
+export interface IReadableBuilding {
+	id: string;
+	name: string;
+	apiUrl: string;
+	portalUrl?: string;
+	address?: string;
+}
+
+/** token: the session of the user on the PAM; clientUrl: the origin of the portal to open */
+export interface IBuildingOpeningRequest {
+	token: string;
+	clientUrl: string;
+}
+
+export interface IBuildingReadAuthorization {
+	/** Authorization header to send to the API of the building, valid for one minute */
+	authorization: string;
+	apiUrl: string;
+}
 
 export interface IPlatformLogs extends ILog {}

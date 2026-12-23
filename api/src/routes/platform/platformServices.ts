@@ -44,7 +44,8 @@ import { generateClientId, generateClientSecret } from "../../security/generated
 import { canRenewBosAdminToken, getBosAdminTokenTtlSeconds, hasValidBosAdminTokenLifetime } from "../../security/tokenLifetime";
 import { getPlatformScopes } from "../../scopes";
 import { randomUUID } from "crypto";
-import type { BosRequestOperation } from "./platform.model";
+import type { BosRequestOperation, IBuildingReadAuthorization, IReadableBuilding, PlatformType } from "./platform.model";
+import { DEFAULT_PLATFORM_TYPE } from "./platform.model";
 import { PlatformSecretAttempts } from "../../security/platformSecretAttempts";
 
 const BOS_REQUEST_TOKEN_TTL_SECONDS = 60;
@@ -466,6 +467,46 @@ export class PlatformService {
 		}
 	}
 
+	/** The buildings a PAM may read: the connected BOS_CONFIG platforms. */
+	public async getReadableBuildings(readerId?: string): Promise<IReadableBuilding[]> {
+		return (await this._getReadableBuildingNodes(readerId)).map((node) => ({
+			id: node.getId().get(),
+			name: node.getName().get(),
+			apiUrl: node.info.url.get().replace(/\/+$/, ""),
+			portalUrl: node.info.vueClientUrl?.get(),
+			address: node.info.address?.get(),
+		}));
+	}
+
+	/** Lets a PAM read the summary of one building, and nothing else, for one minute. */
+	public async authorizeBuildingRead(readerId: string | undefined, buildingId: string): Promise<IBuildingReadAuthorization> {
+		const building = await this.getReadableBuildingNode(readerId, buildingId);
+		return {
+			authorization: this._createBosRequestAuthorization(building, "building-summary"),
+			apiUrl: building.info.url.get().replace(/\/+$/, ""),
+		};
+	}
+
+	/** A connected building, for a platform of type PAM only. */
+	public async getReadableBuildingNode(readerId: string | undefined, buildingId: string): Promise<SpinalNode> {
+		const building = (await this._getReadableBuildingNodes(readerId)).find((node) => node.getId().get() === buildingId);
+		if (!building) throw new OperationError("BUILDING_NOT_FOUND", HttpStatusCode.NOT_FOUND);
+		return building;
+	}
+
+	private _getPlatformType(platform: SpinalNode): PlatformType {
+		return platform.info.platformType?.get() || DEFAULT_PLATFORM_TYPE;
+	}
+
+	private async _getReadableBuildingNodes(readerId?: string): Promise<SpinalNode[]> {
+		const platforms = await this.getPlatformsNodes();
+		// read from the graph at each request: a change of type takes effect at once
+		const reader = readerId && platforms.find((node) => node.getId().get() === readerId);
+		if (!reader || this._getPlatformType(reader) !== "PAM") throw new OperationError("BUILDINGS_READ_NOT_ALLOWED", HttpStatusCode.FORBIDDEN);
+
+		return platforms.filter((node) => this._getPlatformType(node) === "BOS_CONFIG" && node.info.url?.get() && node.info.statusPlatform?.get() === statusPlatform.connected);
+	}
+
 	public async sendUpdatePlatformDataRequest(plateformId: string) {
 		const [plateform] = await this.getPlatformsNodes(plateformId);
 		const apiUrl = plateform?.info?.url?.get();
@@ -622,6 +663,7 @@ export class PlatformService {
 			clientId: platform.info.clientId?.get(),
 			lastSyncTime: platform.info.lastSyncTime?.get(),
 			grant_types: platform.info.grant_types?.get() || [],
+			platformType: this._getPlatformType(platform),
 			// authentication_method: platform.info.authentication_method?.get(),
 			// authentication_info: platform.info.authentication_info?.get(),
 		};

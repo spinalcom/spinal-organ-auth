@@ -1554,6 +1554,14 @@
 				],
 				"type": "string"
 			},
+			"PlatformType": {
+				"type": "string",
+				"enum": [
+					"BOS_CONFIG",
+					"PAM"
+				],
+				"description": "BOS_CONFIG: a building, the default; PAM: a building portfolio, which may list the BOS_CONFIG platforms and read their summary"
+			},
 			"IPlatformCreationResult": {
 				"properties": {
 					"id": {
@@ -1625,6 +1633,9 @@
 						"type": "number",
 						"format": "double"
 					},
+					"platformType": {
+						"$ref": "#/components/schemas/PlatformType"
+					},
 					"profileClassifyByPriority": {
 						"items": {
 							"type": "string"
@@ -1693,6 +1704,9 @@
 							"type": "string"
 						},
 						"type": "array"
+					},
+					"platformType": {
+						"$ref": "#/components/schemas/PlatformType"
 					}
 				},
 				"required": [
@@ -1774,6 +1788,9 @@
 						"type": "number",
 						"format": "double"
 					},
+					"platformType": {
+						"$ref": "#/components/schemas/PlatformType"
+					},
 					"profileClassifyByPriority": {
 						"items": {
 							"type": "string"
@@ -1824,6 +1841,9 @@
 							"type": "string"
 						},
 						"type": "array"
+					},
+					"platformType": {
+						"$ref": "#/components/schemas/PlatformType"
 					}
 				},
 				"type": "object",
@@ -2047,8 +2067,70 @@
 				"type": "string",
 				"enum": [
 					"sync",
-					"login-config"
+					"login-config",
+					"building-summary"
 				]
+			},
+			"IReadableBuilding": {
+				"description": "a building as shown to the platforms allowed to read them: no credential",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"apiUrl": {
+						"type": "string"
+					},
+					"portalUrl": {
+						"type": "string"
+					},
+					"address": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"apiUrl"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"IBuildingReadAuthorization": {
+				"properties": {
+					"authorization": {
+						"type": "string",
+						"description": "Authorization header to send to the API of the building, valid for one minute"
+					},
+					"apiUrl": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"authorization",
+					"apiUrl"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"IBuildingOpeningRequest": {
+				"description": "token: the session of the user on the PAM; clientUrl: the origin of the portal to open",
+				"properties": {
+					"token": {
+						"type": "string"
+					},
+					"clientUrl": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"token",
+					"clientUrl"
+				],
+				"type": "object",
+				"additionalProperties": false
 			},
 			"IRegisterParams": {
 				"properties": {
@@ -5041,6 +5123,177 @@
 				}
 			}
 		},
+		"/platforms/buildings/readable": {
+			"get": {
+				"operationId": "GetReadableBuildings",
+				"responses": {
+					"200": {
+						"description": "Ok",
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"items": {
+												"$ref": "#/components/schemas/IReadableBuilding"
+											},
+											"type": "array"
+										},
+										{
+											"properties": {
+												"error": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"error"
+											],
+											"type": "object"
+										}
+									]
+								}
+							}
+						}
+					}
+				},
+				"description": "The buildings that the calling platform may read, when its type is PAM.",
+				"tags": [
+					"Platforms"
+				],
+				"security": [
+					{
+						"jwt": [
+							"tokens:verify"
+						]
+					}
+				],
+				"parameters": []
+			}
+		},
+		"/platforms/buildings/{buildingId}/authorization": {
+			"post": {
+				"operationId": "AuthorizeBuildingRead",
+				"responses": {
+					"200": {
+						"description": "Ok",
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"$ref": "#/components/schemas/IBuildingReadAuthorization"
+										},
+										{
+											"properties": {
+												"error": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"error"
+											],
+											"type": "object"
+										}
+									]
+								}
+							}
+						}
+					}
+				},
+				"description": "A one-minute authorization to read the summary of a building from its own API.",
+				"tags": [
+					"Platforms"
+				],
+				"security": [
+					{
+						"jwt": [
+							"tokens:verify"
+						]
+					}
+				],
+				"parameters": [
+					{
+						"in": "path",
+						"name": "buildingId",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				]
+			}
+		},
+		"/platforms/buildings/{buildingId}/opening": {
+			"post": {
+				"operationId": "CreateBuildingOpening",
+				"responses": {
+					"200": {
+						"description": "Ok",
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"properties": {
+												"id": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"id"
+											],
+											"type": "object"
+										},
+										{
+											"properties": {
+												"error": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"error"
+											],
+											"type": "object"
+										}
+									]
+								}
+							}
+						}
+					}
+				},
+				"description": "Prepares the opening of the portal of a building, for a user signed in to the calling PAM: GET /tokens/redirect/{id}",
+				"tags": [
+					"Platforms"
+				],
+				"security": [
+					{
+						"jwt": [
+							"tokens:verify"
+						]
+					}
+				],
+				"parameters": [
+					{
+						"in": "path",
+						"name": "buildingId",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/IBuildingOpeningRequest"
+							}
+						}
+					}
+				}
+			}
+		},
 		"/platforms/updatePlatformData/{platformId}": {
 			"post": {
 				"operationId": "SendUpdatePlatformDataRequest",
@@ -5522,84 +5775,6 @@
 						"application/json": {
 							"schema": {
 								"$ref": "#/components/schemas/IVerifyTokenRequest"
-							}
-						}
-					}
-				}
-			}
-		},
-		"/tokens/generate_redirect_url": {
-			"post": {
-				"operationId": "CreateRedirectToBosUrl",
-				"responses": {
-					"200": {
-						"description": "Ok",
-						"content": {
-							"application/json": {
-								"schema": {
-									"anyOf": [
-										{
-											"properties": {
-												"sessionId": {
-													"type": "string"
-												}
-											},
-											"required": [
-												"sessionId"
-											],
-											"type": "object"
-										},
-										{
-											"properties": {
-												"error": {
-													"type": "string"
-												}
-											},
-											"required": [
-												"error"
-											],
-											"type": "object"
-										}
-									]
-								}
-							}
-						}
-					}
-				},
-				"tags": [
-					"Tokens"
-				],
-				"security": [
-					{
-						"jwt": [
-							"authAdmin",
-							"tokens:redirect:create"
-						]
-					}
-				],
-				"parameters": [],
-				"requestBody": {
-					"required": true,
-					"content": {
-						"application/json": {
-							"schema": {
-								"properties": {
-									"token": {
-										"type": "string"
-									},
-									"bosApiUrl": {
-										"type": "string"
-									},
-									"bosurl": {
-										"type": "string"
-									}
-								},
-								"required": [
-									"token",
-									"bosApiUrl",
-									"bosurl"
-								],
-								"type": "object"
 							}
 						}
 					}
