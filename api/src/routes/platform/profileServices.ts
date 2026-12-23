@@ -21,6 +21,7 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+import { confirmGraphChanges } from "../../utilities/graphSettle";
 import { USER_PROFILE_TYPE, AUTH_SERVICE_RELATION_TYPE_PTR_LST, APP_PROFILE_TYPE, AUTH_SERVICE_USER_PROFILE_RELATION_NAME, AUTH_SERVICE_APP_PROFILE_RELATION_NAME } from "../../constant";
 import { SpinalNode } from "spinal-env-viewer-graph-service";
 
@@ -53,6 +54,7 @@ export class ProfileServices {
 		});
 
 		const res = await platform.addChildInContext(userNode, AUTH_SERVICE_USER_PROFILE_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, platformContext);
+		await confirmGraphChanges("user profile created");
 
 		return {
 			id: res.getId().get(),
@@ -74,6 +76,7 @@ export class ProfileServices {
 		});
 
 		const res = await platform.addChildInContext(appNode, AUTH_SERVICE_APP_PROFILE_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, platformContext);
+		await confirmGraphChanges("app profile created");
 
 		return {
 			id: res.getId().get(),

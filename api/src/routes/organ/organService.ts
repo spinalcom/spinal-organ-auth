@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { confirmGraphChanges } from "../../utilities/graphSettle";
 import { AUTH_SERVICE_ORGAN_RELATION_NAME, ORGAN_TYPE, PLATFORM_LIST, AUTH_SERVICE_RELATION_TYPE_PTR_LST, AUTH_SERVICE_PLATFORM_RELATION_NAME } from "../../constant";
 import { SpinalGraphService, SpinalGraph, SpinalNode, SpinalContext } from "spinal-env-viewer-graph-service";
 import { OperationError } from "../../utilities/operation-error";
@@ -58,6 +59,7 @@ export class OrganService {
 		});
 
 		const res = await platform.addChildInContext(organNode, AUTH_SERVICE_ORGAN_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, platformContext);
+		await confirmGraphChanges("organ created");
 
 		return this._formatOrgan(res);
 	}

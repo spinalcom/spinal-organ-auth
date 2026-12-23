@@ -24,7 +24,7 @@
 
 import { spinalCore, FileSystem, Model } from "spinal-core-connectorjs_type";
 import { SpinalGraphService } from "spinal-env-viewer-graph-service";
-import { SpinalContext, SpinalGraph, SpinalNode } from "spinal-model-graph";
+import { graphReady, SpinalContext, SpinalGraph, SpinalNode } from "spinal-model-graph";
 import { store } from "./utilities/utilitiesFunctions";
 
 import config from "./config";
@@ -51,6 +51,8 @@ class SpinalMiddleware {
 	}
 
 	private async *geneGraph(): AsyncGenerator<SpinalGraph<any>, never> {
+		// what the hub keeps (its nodes as models of the hub when it was converted) before anything is loaded
+		await graphReady(this.conn).catch((e) => console.error("graphReady:", e?.message || e));
 		const init = new Promise<SpinalGraph<any>>((resolve, reject) => {
 			spinalCore.load(
 				this.conn,

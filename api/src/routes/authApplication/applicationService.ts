@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { confirmGraphChanges } from "../../utilities/graphSettle";
 import { APPLICATION_LIST, AUTH_SERVICE_APPLICATION_RELATION_NAME, APPLICATION_TYPE, AUTH_SERVICE_RELATION_TYPE_PTR_LST, PLATFORM_TYPE, AUTH_SERVICE_APP_PROFILE_RELATION_NAME, AUTH_SERVICE_LOG_RELATION_NAME, APPLICATION_LOG_CATEGORY_NAME, EVENTS_NAMES, EVENTS_REQUEST_NAMES } from "../../constant";
 
 import { SpinalContext, SpinalNode } from "spinal-env-viewer-graph-service";
@@ -79,6 +80,7 @@ export class ApplicationService {
 		application.info.add_attr(applicationObject);
 
 		const res = await context.addChildInContext(application, AUTH_SERVICE_APPLICATION_RELATION_NAME, AUTH_SERVICE_RELATION_TYPE_PTR_LST, context);
+		await confirmGraphChanges("application created");
 
 		return this._addAppProfileToApplication(res, applicationCreationParams.platformList);
 	}
